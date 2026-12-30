@@ -367,7 +367,7 @@ func TestNewGroupActions(t *testing.T) {
 	m.move(1)
 	m.move(1)
 	m.open()
-	if m.armed == nil || m.armed.confirm != "Отменить создание" || m.top() != form {
+	if m.armed == nil || m.armed.confirm != "Удалить навсегда" || m.top() != form {
 		t.Fatal("missing confirmation")
 	}
 	m.open()

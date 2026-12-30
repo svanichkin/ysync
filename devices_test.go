@@ -151,7 +151,7 @@ func TestDeviceFolders(t *testing.T) {
 				t.Fatal("folder path", m.top().current().name, path, err)
 			}
 			pick("−")
-			if m.busy || m.armed == nil || m.armed.confirm != "Отключить папку" {
+			if m.busy || m.armed == nil || m.armed.confirm != "Удалить навсегда" {
 				t.Fatal("missing confirmation")
 			}
 			m.open()
@@ -203,7 +203,7 @@ func TestDeviceFolders(t *testing.T) {
 		}
 	}
 	pick("−")
-	if m.armed == nil || m.armed.confirm != "Отвязать устройство" || m.busy {
+	if m.armed == nil || m.armed.confirm != "Удалить навсегда" || m.busy {
 		t.Fatal("missing confirmation")
 	}
 	m.move(1)

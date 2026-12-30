@@ -59,7 +59,7 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 	}
 	form.items = []entry{{name: "Название", valid: validTitle, field: &title, run: func() { create() }}}
 	form.discard = func() { title = ""; form.pos = 0 }
-	m.groupActions(form, "Отменить создание", func() {
+	m.groupActions(form, func() {
 		if create() {
 			m.open()
 		}
@@ -100,9 +100,9 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 		folder := new(column)
 		m.copyRow(folder, clean(s.Path), s.Path)
 		m.exclusionMenu(folder, id, s, peer)
-		m.navigation(folder, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "Отключить папку", run: func() {
+		m.navigation(folder, false, deleteItem(func() {
 			m.execute([]string{"device", "deny", peer, id, s.Path})
-		}})
+		}))
 		item := entry{name: clean(filepath.Base(s.Path)), key: "share:" + id, child: folder}
 		item.indicator(true, nil)
 		folders.items = append(folders.items, item)
@@ -117,14 +117,14 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 	if len(folders.items) > 1 {
 		folders.apart = 1
 	}
-	m.groupActions(folders, "Удалить навсегда", func() { bind("", "") }, func() { m.execute([]string{"device", "remove-group", peer, gid}) })
+	m.groupActions(folders, func() { bind("", "") }, func() { m.execute([]string{"device", "remove-group", peer, gid}) })
 	return folders
 }
 
-func (m *classic) groupActions(c *column, confirm string, add, remove func()) {
+func (m *classic) groupActions(c *column, add, remove func()) {
 	m.navigation(c, false,
 		entry{name: "+", key: "new-folder", tone: [3]int{40, 200, 70}, run: add},
-		entry{name: "−", key: "remove-group", tone: [3]int{230, 40, 40}, confirm: confirm, run: remove})
+		deleteItem(remove))
 }
 
 // Rebuild changed catalogs without taking focus from an editor or picker.

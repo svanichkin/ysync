@@ -14,7 +14,7 @@ func (m *classic) exclusionMenu(parent *column, name string, s share, peer strin
 	change := func(action, p string) { m.execute([]string{"device", action, peer, name, p, s.Path}) }
 	for _, p := range paths {
 		detail := new(column)
-		m.navigation(detail, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "Снять исключение", run: func() { change("unexclude", p) }})
+		m.navigation(detail, false, deleteItem(func() { change("unexclude", p) }))
 		c.add(clean(p), detail, nil)
 		c.items[len(c.items)-1].key = "exclude:" + p
 	}

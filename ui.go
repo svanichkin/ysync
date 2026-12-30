@@ -299,6 +299,11 @@ func interfaceUI(ctx context.Context, home string) error {
 	return nil
 }
 
+// Say menus/home.go deleteItem, with the terminal sign from ui/home.go.
+func deleteItem(del func()) entry {
+	return entry{key: "del", name: "−", tone: [3]int{230, 40, 40}, confirm: "Удалить навсегда", run: del}
+}
+
 func (m *classic) navigation(c *column, root bool, actions ...entry) {
 	c.nav = len(c.items)
 	c.items = append(c.items, actions...)

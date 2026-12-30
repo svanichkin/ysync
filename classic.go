@@ -216,15 +216,13 @@ func (m *classic) draw(s tcell.Screen) {
 			}
 			if j == c.pos {
 				bg = color
-				fg = normal
-				if i == level {
+				if i == level && e.tone != [3]int{} {
+					bg = e.tone
+				}
+				// Say homeChosen uses the selected background's luminance.
+				fg = [3]int{255, 255, 255}
+				if 299*bg[0]+587*bg[1]+114*bg[2] > 135000 {
 					fg = [3]int{}
-					if e.tone != [3]int{} {
-						bg = e.tone
-						if bg[1] < 100 {
-							fg = normal
-						}
-					}
 				}
 				cv.text(l-1, y, strings.Repeat(" ", width+2), fg, bg)
 			}
@@ -274,7 +272,7 @@ func (m *classic) draw(s tcell.Screen) {
 				if mark == "" {
 					mark = e.name
 				}
-				if j != c.pos || i != level {
+				if j != c.pos && i == level {
 					cv.text(x, y, mark, e.tone, bg)
 				}
 			}

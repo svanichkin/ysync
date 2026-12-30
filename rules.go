@@ -135,7 +135,7 @@ func (m *classic) rulesMenu(scope string, general, local folder.Rules, perFolder
 			option(value, value+" ?")
 		}
 		if scope == "@" && strings.HasPrefix(key, "*.") {
-			m.navigation(choices, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "Удалить правило", run: func() { m.execute([]string{"rule", scope, key, "reset"}) }})
+			m.navigation(choices, false, deleteItem(func() { m.execute([]string{"rule", scope, key, "reset"}) }))
 		} else {
 			m.navigation(choices, false)
 		}
