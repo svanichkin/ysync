@@ -41,15 +41,11 @@ func TestClassicNavigation(t *testing.T) {
 	key(tcell.KeyLeft)
 	key(tcell.KeyDown)
 	key(tcell.KeyEnter)
-	for i, e := range m.top().items {
-		if e.name == "Добавить папку" {
-			m.top().pos = i
-		}
+	if m.stack[0].current().name != "Синхронизировать" || m.top().nav != 0 || m.top().current().name != "+" {
+		t.Fatal("folder list")
 	}
+	t.Setenv("HOME", t.TempDir())
 	key(tcell.KeyEnter)
-	for _, r := range "vault" {
-		m.key(tcell.NewEventKey(tcell.KeyRune, r, 0))
-	}
 	key(tcell.KeyTab)
 	path := "/Users/Папка с пробелом/📷/q"
 	for _, r := range path {
@@ -140,7 +136,7 @@ func TestFolderBrowserAndConflictChoices(t *testing.T) {
 	child := makeInputDir(t, base, "Моя папка")
 	makeInputDir(t, base, ".hidden")
 	value := base
-	m.directory(base, &value, 1)
+	m.directory(base, func(dir string) { value = dir }, 1)
 	c := m.top()
 	for i, e := range c.items {
 		if strings.HasPrefix(e.name, ".hidden") {
@@ -159,7 +155,7 @@ func TestFolderBrowserAndConflictChoices(t *testing.T) {
 	if len(m.stack) != 1 || value != base {
 		t.Fatal("cancel")
 	}
-	m.directory(child, &value, 1)
+	m.directory(child, func(dir string) { value = dir }, 1)
 	m.open()
 	if value != child || len(m.stack) != 1 || m.busy {
 		t.Fatal("choose")
@@ -206,4 +202,36 @@ func TestDaemonButtonStaysInPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("stop", "Запустить", red, nil)
+}
+
+func TestSyncList(t *testing.T) {
+	m := classic{home: t.TempDir()}
+	if err := initHome(m.home); err != nil {
+		t.Fatal(err)
+	}
+	base := t.TempDir()
+	a := makeInputDir(t, base, "Папка А")
+	b := makeInputDir(t, base, "Папка Б")
+	if err := save(m.home, config{Shares: map[string]share{"a": {Path: a, Policy: "auto"}, "b": {Path: b, Policy: "auto"}}}); err != nil {
+		t.Fatal(err)
+	}
+	m.init()
+	m.finish(menuResult{args: []string{"share", "b", b}})
+	c := m.top()
+	if c.nav != 2 || len(c.items) != 5 || c.pos != 1 {
+		t.Fatal("folder list layout")
+	}
+	for i, want := range []string{"Папка А", "Папка Б", "+", "<", "x"} {
+		if c.items[i].name != want {
+			t.Fatal(i, c.items[i].name)
+		}
+	}
+	m.confirmFolder(a)
+	if m.busy || m.top().current().name != "Синхронизировать" || !validName.MatchString(*m.top().items[1].field) {
+		t.Fatal("expected confirmation and generated ID")
+	}
+	m.back()
+	if m.top() != c {
+		t.Fatal("cancel")
+	}
 }

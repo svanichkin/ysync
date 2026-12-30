@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"maps"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -29,47 +30,19 @@ func (m *classic) form(parent *column, title string, args []string, fields ...st
 	c := new(column)
 	values := make([]string, len(fields))
 	for i, label := range fields {
-		e := entry{name: label, field: &values[i]}
-		if label == "Ветка" {
-			e.name = "Ветка · вся папка"
-		}
-		if label == "Каталог" {
-			e.key = "directory"
-			e.name = "Выбрать папку  >"
-		}
-		c.items = append(c.items, e)
+		c.items = append(c.items, entry{name: label, field: &values[i]})
 	}
 	submit := "Применить"
-	if args[0] == "share" {
-		submit = "Добавить папку"
-	}
 	if args[0] == "device" {
 		submit = "Доверять · все папки"
 	}
 	c.add(submit, nil, func() {
 		cmd := slices.Clone(args)
 		for i, v := range values {
-			if fields[i] == "Ветка" && v == "" {
-				continue
-			}
-			if strings.TrimSpace(v) == "" {
-				for j, item := range c.items {
-					if item.field == &values[i] {
-						c.pos = j
-						break
-					}
-				}
+			v = strings.TrimSpace(v)
+			if v == "" {
+				c.pos = i
 				return
-			}
-			if fields[i] == "Каталог" {
-				path, err := inputPath(v)
-				if err != nil {
-					m.message(err.Error())
-					return
-				}
-				v = path
-			} else {
-				v = strings.TrimSpace(v)
 			}
 			cmd = append(cmd, v)
 		}
@@ -118,15 +91,8 @@ func (m *classic) init() {
 	for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
 		m.folderMenu(folders, name, cfg.Shares[name])
 	}
-	m.form(folders, "Добавить папку", []string{"share"}, "Имя", "Каталог", "Ветка")
-	if len(cfg.Shares) > 0 {
-		m.command(folders, "Состояние", "status")
-		m.command(folders, "Конфликты", "conflicts")
-	}
-	if runtime.GOOS == "darwin" {
-		m.toggle(folders, "Значки Finder", "finder")
-	}
-	m.sub(root, "Папки", folders)
+	m.navigation(folders, false, entry{name: "+", tone: [3]int{40, 200, 70}, run: m.chooseFolder})
+	root.add("Синхронизировать", folders, nil)
 	devices := new(column)
 	devices.add("Мой адрес", nil, func() {
 		key, e := readKey(m.home)
@@ -154,11 +120,18 @@ func (m *classic) init() {
 		m.sub(net, group.name, c)
 	}
 	m.sub(root, "Сеть", net)
-	root.add("Обзор", nil, func() { m.message(overview(m.home)) })
+	summary := new(column)
+	summary.add("Профиль", nil, func() { m.message(overview(m.home)) })
+	if len(cfg.Shares) > 0 {
+		m.command(summary, "Состояние", "status")
+		m.command(summary, "Конфликты", "conflicts")
+	}
+	m.sub(root, "Обзор", summary)
 	m.navigation(root, true)
 }
 func (m *classic) folderMenu(parent *column, name string, s share) {
 	c := new(column)
+	c.add("ID · "+name, nil, func() { m.message(name) })
 	c.add(shortPath(s.Path), nil, func() { m.message(s.Path) })
 	paths := new(column)
 	paths.add("Текущие правила", nil, func() {
@@ -184,7 +157,8 @@ func (m *classic) folderMenu(parent *column, name string, s share) {
 		}
 	}
 	m.sub(c, "При конфликте", policies)
-	m.sub(parent, name, c)
+	m.sub(parent, filepath.Base(s.Path), c)
+	parent.items[len(parent.items)-1].key = "share:" + name
 }
 
 func (m *classic) finish(r menuResult) {
@@ -258,7 +232,7 @@ func (m *classic) finish(r menuResult) {
 	m.refresh()
 	if r.args[0] == "init" || r.args[0] == "share" {
 		for i, e := range m.top().items {
-			if e.name == "Папки" {
+			if e.name == "Синхронизировать" {
 				m.top().pos = i
 				m.push(e.child)
 				break
@@ -266,7 +240,7 @@ func (m *classic) finish(r menuResult) {
 		}
 		if r.args[0] == "share" {
 			for i, e := range m.top().items {
-				if e.name == r.args[1] {
+				if e.key == "share:"+r.args[1] {
 					m.top().pos = i
 					break
 				}
@@ -279,7 +253,12 @@ func (m *classic) finish(r menuResult) {
 			break
 		}
 		c := m.top()
-		i := slices.IndexFunc(c.items, func(e entry) bool { return e.name == prev.current().name })
+		i := slices.IndexFunc(c.items, func(e entry) bool {
+			if prev.current().key != "" {
+				return e.key == prev.current().key
+			}
+			return e.name == prev.current().name
+		})
 		if i < 0 {
 			break
 		}
@@ -303,5 +282,8 @@ func (m *classic) daemonItems(d *column, on bool) {
 		m.command(d, "Запустить", "daemon", "start")
 	}
 	m.toggle(d, "Автозапуск", "autostart")
+	if runtime.GOOS == "darwin" {
+		m.toggle(d, "Значки Finder", "finder")
+	}
 	m.command(d, "Журналы", "logs")
 }

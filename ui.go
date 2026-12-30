@@ -98,15 +98,7 @@ func (m *classic) open() {
 	case e.run != nil:
 		e.run()
 	case e.field != nil:
-		if e.key == "directory" {
-			if *e.field == "" {
-				m.browse(e.field)
-			} else {
-				m.move(1)
-			}
-		} else {
-			m.move(1)
-		}
+		m.move(1)
 	}
 }
 func (m *classic) move(d int) {
@@ -137,8 +129,8 @@ func (m *classic) key(k *tcell.EventKey) {
 	case tcell.KeyRight:
 		if f == nil {
 			m.open()
-		} else if m.top().current().key == "directory" {
-			m.browse(f)
+		} else if m.top().current().key == "path" {
+			m.open()
 		}
 	case tcell.KeyEnter:
 		m.open()
@@ -235,8 +227,9 @@ func interfaceUI(ctx context.Context, home string) error {
 	return nil
 }
 
-func (m *classic) navigation(c *column, root bool) {
+func (m *classic) navigation(c *column, root bool, actions ...entry) {
 	c.nav = len(c.items)
+	c.items = append(c.items, actions...)
 	if !root {
 		c.add("<", nil, m.back)
 	}
