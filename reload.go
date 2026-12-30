@@ -11,6 +11,14 @@ import (
 	"time"
 )
 
+// Metadata callbacks and interactive edits share the config. Wait for a
+// concurrent write, but bound the wait on the terminal event loop.
+func configWriteLock(home string) (*os.File, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	return waitLock(ctx, home, "config.lock")
+}
+
 func waitLock(ctx context.Context, home, name string) (*os.File, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()

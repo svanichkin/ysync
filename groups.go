@@ -191,7 +191,7 @@ func editGroup(home, peer, id, old, title string) error {
 	if err != nil {
 		return err
 	}
-	lock, err := profileLock(home, "config.lock")
+	lock, err := configWriteLock(home)
 	if err != nil {
 		return err
 	}

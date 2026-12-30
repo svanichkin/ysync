@@ -485,3 +485,41 @@ func TestOfferWithLegacyPath(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestEditGroupDuringConfigWrite(t *testing.T) {
+	home := t.TempDir()
+	if err := initHome(home); err != nil {
+		t.Fatal(err)
+	}
+	peer := linkTestDevice(t, home)
+	lock, err := profileLock(home, "config.lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- editGroup(home, peer, "photos", "", "Photos") }()
+	select {
+	case err := <-done:
+		lock.Close()
+		t.Fatalf("edit completed while metadata writer held lock: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	cfg, err := load(home)
+	if err == nil {
+		err = cfg.setName(peer, "Laptop")
+	}
+	if err == nil {
+		err = save(home, cfg)
+	}
+	lock.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = load(home)
+	if err != nil || cfg.Names[peer] != "Laptop" || cfg.Groups[peer]["photos"].Title != "Photos" {
+		t.Fatal("lost concurrent edit", err)
+	}
+}

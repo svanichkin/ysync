@@ -28,7 +28,7 @@ func learnDeviceName(home, peer, name string) {
 	if _, err := netip.ParseAddr(name); err == nil {
 		return
 	}
-	lock, err := profileLock(home, "config.lock")
+	lock, err := configWriteLock(home)
 	if err != nil {
 		return
 	}
@@ -54,7 +54,7 @@ func (c *config) setName(d, label string) error {
 }
 
 func saveName(home, addr, old, label string) error {
-	lock, err := profileLock(home, "config.lock")
+	lock, err := configWriteLock(home)
 	if err != nil {
 		return err
 	}
