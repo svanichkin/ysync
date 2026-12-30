@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -23,6 +24,15 @@ func TestExclusionMenu(t *testing.T) {
 	}
 	if err := execute(m.ctx, m.home, []string{"share", "remote", root, "notes"}); err != nil {
 		t.Fatal(err)
+	}
+	realRoot, err := canonical(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink(t.TempDir(), filepath.Join(root, "notes", "outside")); err != nil {
+			t.Fatal(err)
+		}
 	}
 	addr := linkTestDevice(t, m.home)
 	if err := execute(m.ctx, m.home, []string{"device", "allow", addr, "remote"}); err != nil {
@@ -75,6 +85,11 @@ func TestExclusionMenu(t *testing.T) {
 	for _, tc := range []struct{ choice, path string }{{".test file", "notes/.test file"}, {"✓", "notes"}} {
 		pick("+")
 		pick("notes")
+		for _, e := range m.top().items {
+			if e.name == "outside" || e.name == ".." {
+				t.Fatal("external navigation", e.name)
+			}
+		}
 		pick(tc.choice)
 		checkAt(7, tc.path)
 		if m.top().current().name != tc.path {
@@ -82,11 +97,14 @@ func TestExclusionMenu(t *testing.T) {
 		}
 		pick(tc.path)
 		card := m.top()
-		if card.nav != 1 || card.current().name != tc.path || card.current().rightIcon() != ">" {
+		if card.nav != 1 || card.current().name != filepath.Join(realRoot, tc.path) || card.current().rightIcon() != ">" {
 			t.Fatal("missing editable path")
 		}
 		m.open()
-		m.back()
+		if m.top().nav != 1 || m.top().items[0].name != "notes" {
+			t.Fatal("expected picker rooted at share")
+		}
+		pick("<")
 		if m.top() != card || m.busy {
 			t.Fatal("cancel changed exclusion")
 		}
@@ -100,7 +118,7 @@ func TestExclusionMenu(t *testing.T) {
 			pick("✓")
 		}
 		checkAt(8, next)
-		if m.top().current().name != next {
+		if m.top().current().name != filepath.Join(realRoot, next) {
 			t.Fatal("wrong path after replacement")
 		}
 		pick("−")

@@ -28,7 +28,7 @@ func (m *classic) exclusionMenu(parent *column, name string, s share, peer strin
 	}
 	for _, p := range paths {
 		detail := new(column)
-		detail.items = append(detail.items, entry{name: clean(p), icon: ">", run: func() { pick(p) }})
+		detail.items = append(detail.items, entry{name: clean(filepath.Join(s.Path, filepath.FromSlash(p))), icon: ">", run: func() { pick(p) }})
 		remove := deleteItem(func() { m.execute([]string{"device", "unexclude", peer, name, p, s.Path}) })
 		remove.confirm = "Снять исключение?"
 		m.navigation(detail, false, remove)
