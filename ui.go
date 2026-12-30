@@ -2,43 +2,11 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"maps"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
 )
-
-func overview(home string) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Профиль\n%s\n\n", home)
-	key, e := readKey(home)
-	if e != nil {
-		return b.String() + "Выберите «Создать профиль».\n" + e.Error()
-	}
-	fmt.Fprintf(&b, "Мой адрес\n%s\n\n", address(key))
-	c, e := load(home)
-	if e != nil {
-		return b.String() + e.Error()
-	}
-	fmt.Fprintf(&b, "Папки  ·  %d\n", len(c.Shares))
-	for _, k := range slices.Sorted(maps.Keys(c.Shares)) {
-		s := c.Shares[k]
-		fmt.Fprintf(&b, "%s  /  %s\n%s\n", k, s.Policy, s.Path)
-		if len(s.Include) > 0 {
-			fmt.Fprintln(&b, "  + "+strings.Join(s.Include, ", "))
-		} else {
-			fmt.Fprintln(&b, "  + всё")
-		}
-		if len(s.Exclude) > 0 {
-			fmt.Fprintln(&b, "  − "+strings.Join(s.Exclude, ", "))
-		}
-	}
-	fmt.Fprintf(&b, "\nСоседи\n%s\n\nСлушатели\n%s\n", strings.Join(c.Peers, "\n"), strings.Join(c.Listen, "\n"))
-	return b.String()
-}
 
 type entry struct {
 	confirm         string
@@ -130,6 +98,9 @@ func (m *classic) move(d int) {
 func (m *classic) message(msg string) {
 	c := new(column)
 	for _, line := range strings.Split(strings.TrimSpace(msg), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
 		for _, part := range wrap(line, max(4, m.cols-10)) {
 			c.add(part, nil, m.back)
 		}

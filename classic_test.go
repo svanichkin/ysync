@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -398,5 +399,26 @@ func TestFolderReturnToList(t *testing.T) {
 				t.Fatal("wrong folder persisted")
 			}
 		})
+	}
+}
+
+func TestProfileMenu(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("HOME", base)
+	t.Setenv("USERPROFILE", base)
+	m := classic{home: filepath.Join(base, "profile"), cols: 96}
+	if err := initHome(m.home); err != nil {
+		t.Fatal(err)
+	}
+	m.init()
+	m.focusChild("Настройки")
+	m.focusChild("Профиль")
+	c := m.top()
+	if c.nav != 2 || c.items[0].name != filepath.Join("~", "profile") || c.items[0].icon != "⧉" || c.items[0].run == nil || c.items[1].name != "Папки" {
+		t.Fatal(c.items)
+	}
+	m.message("Первая\n\n  \nВторая")
+	if m.top().nav != 2 || m.top().items[1].name != "Вторая" {
+		t.Fatal("blank selectable line")
 	}
 }

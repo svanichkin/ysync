@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func copyAddress(value string) error {
+func copyText(value string) error {
 	var command []string
 	switch runtime.GOOS {
 	case "darwin":
@@ -36,15 +36,20 @@ func copyAddress(value string) error {
 
 func (m *classic) addressMenu(parent *column, title, value string) {
 	c := new(column)
-	c.minWidth = max(len(value), len([]rune("Скопировано"))) + 3
-	c.add(value, nil, func() {
-		if err := copyAddress(value); err != nil {
+	m.copyRow(c, value, value)
+	m.sub(parent, title, c)
+}
+
+func (m *classic) copyRow(c *column, label, value string) {
+	i := len(c.items)
+	c.minWidth = max(c.minWidth, len([]rune("Скопировано"))+3)
+	c.add(label, nil, func() {
+		if err := copyText(value); err != nil {
 			m.message(err.Error())
 			return
 		}
-		m.copied = &c.items[0]
+		m.copied = &c.items[i]
 		m.copyReset = time.After(1200 * time.Millisecond)
 	})
-	c.items[0].icon = "⧉"
-	m.sub(parent, title, c)
+	c.items[i].icon = "⧉"
 }

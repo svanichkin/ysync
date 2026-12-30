@@ -113,7 +113,7 @@ func (m *classic) init() {
 	settings := new(column)
 	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil), nil)
 	profile := new(column)
-	profile.add("Сведения", nil, func() { m.message(overview(m.home)) })
+	m.copyRow(profile, shortPath(m.home), m.home)
 	profile.add("Папки", folders, nil)
 	if len(cfg.Shares) > 0 {
 		m.sub(profile, "Исключить", exclusions)
