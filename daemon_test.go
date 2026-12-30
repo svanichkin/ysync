@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -55,27 +56,33 @@ func TestLoginEntry(t *testing.T) {
 	}
 }
 
-func TestDaemonWaitsForSetup(t *testing.T) {
+func TestDaemonOnlineBeforeSetup(t *testing.T) {
 	home := t.TempDir()
 	if err := initHome(home); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	uri := "tcp://" + ln.Addr().String()
+	ln.Close()
+	if err := execute(ctx, home, []string{"listen", "add", uri}); err != nil {
+		t.Fatal(err)
+	}
 	done := make(chan error, 1)
 	go func() { done <- runDaemon(ctx, home, log.New(io.Discard, "", 0)) }()
-	for !waitingForSetup(home) {
+	for readDiagnostics(home, true) == nil || waitingForSetup(home) {
 		select {
 		case err := <-done:
 			t.Fatalf("early exit: %v", err)
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-	if state, err := control(home, "status"); err != nil || state != "waiting" {
+	if state, err := control(home, "status"); err != nil || state != "running" {
 		t.Fatal(state, err)
-	}
-	if err := execute(ctx, home, []string{"listen", "add", "tcp://127.0.0.1:9200"}); err != nil {
-		t.Fatal(err)
 	}
 	if err := execute(ctx, home, []string{"share", "vault", t.TempDir()}); err != nil {
 		t.Fatal(err)

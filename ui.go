@@ -198,7 +198,8 @@ func interfaceUI(ctx context.Context, home string) error {
 	go s.ChannelEvents(events, stop)
 	tick := time.NewTicker(time.Second / 60)
 	defer tick.Stop()
-	refresh := time.NewTicker(3 * time.Second)
+	refresh := time.NewTicker(peerInterval)
+	lastFull := time.Now()
 	defer refresh.Stop()
 	m.refresh()
 	paste := false
@@ -213,9 +214,13 @@ func interfaceUI(ctx context.Context, home string) error {
 		case msg := <-m.done:
 			m.busy = false
 			m.finish(msg)
-		case <-refresh.C:
+		case now := <-refresh.C:
 			if !m.busy {
-				m.refresh()
+				full := now.Sub(lastFull) >= 3*time.Second
+				m.refreshStatus(full)
+				if full {
+					lastFull = now
+				}
 			}
 		case <-tick.C:
 			if m.shift == 0 {
@@ -298,7 +303,9 @@ func (e *entry) indicator(on bool, err error) {
 		}
 	}
 }
-func (m *classic) refresh() {
+func (m *classic) refresh() { m.refreshStatus(true) }
+
+func (m *classic) refreshStatus(full bool) {
 	on, err := running(m.home)
 	diag := readDiagnostics(m.home, on)
 	var visit func(*column)
@@ -315,8 +322,14 @@ func (m *classic) refresh() {
 			case "peers":
 				e.showConnection(diag)
 			case "autostart":
+				if !full {
+					continue
+				}
 				e.indicator(autostart(m.home, "status"))
 			case "finder":
+				if !full {
+					continue
+				}
 				e.indicator(finderSetting(m.home, "status"))
 			default:
 				if strings.HasPrefix(e.key, "peer:") {

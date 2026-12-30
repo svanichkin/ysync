@@ -59,8 +59,6 @@ func TestDaemonReload(t *testing.T) {
 			t.Fatal("no state transition")
 		}
 	}
-	expect(true)
-	run("share", "vault", t.TempDir())
 	expect(false)
 	awaitPeerCount(t, home, "● Пиры: 0", [3]int{230, 40, 40})
 	func() {
@@ -72,6 +70,8 @@ func TestDaemonReload(t *testing.T) {
 		awaitPeerCount(t, home, "● Пиры: 1", [3]int{40, 200, 70})
 	}()
 	awaitPeerCount(t, home, "● Пиры: 0", [3]int{230, 40, 40})
+	run("share", "vault", t.TempDir())
+	expect(false)
 	run("share", "docs", t.TempDir())
 	expect(false)
 	run("rule", "@", "*.md", "ask")
@@ -103,13 +103,13 @@ func TestDaemonReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn.Close()
-	c.Listen = nil
 	saved := c.Shares
 	c.Shares = map[string]share{}
 	if err = save(home, c); err != nil {
 		t.Fatal(err)
 	}
-	expect(true)
+	expect(false)
+	awaitPeerCount(t, home, "● Пиры: 0", [3]int{230, 40, 40})
 	c.Shares = saved
 	c.Listen = []string{uri}
 	if err = save(home, c); err != nil {
@@ -119,5 +119,6 @@ func TestDaemonReload(t *testing.T) {
 	run("unshare", "docs")
 	expect(false)
 	run("unshare", "vault")
-	expect(true)
+	expect(false)
+	awaitPeerCount(t, home, "● Пиры: 0", [3]int{230, 40, 40})
 }

@@ -293,7 +293,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 	default:
 		return usage(cmd)
 	}
-	if len(c.Shares) == 0 {
+	if len(c.Shares) == 0 && cmd != "start" {
 		return errors.New("no folders configured, run ysync share NAME DIRECTORY")
 	}
 	fs := map[string]*folder.Folder{}

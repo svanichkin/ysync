@@ -22,6 +22,8 @@ func activePeers(peers []core.PeerInfo) int {
 	return count
 }
 
+const peerInterval = 500 * time.Millisecond
+
 type diagnostics struct {
 	Peers  int
 	Online []string
@@ -50,7 +52,7 @@ func reportPeers(home string, count func() int, online func() []string) func() {
 	stop, done := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
-		tick := time.NewTicker(2 * time.Second)
+		tick := time.NewTicker(peerInterval)
 		defer tick.Stop()
 		for {
 			select {

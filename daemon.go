@@ -123,7 +123,6 @@ func runDaemon(ctx context.Context, home string, info *log.Logger) error {
 		return os.WriteFile(ready, []byte(state), 0600)
 	})
 }
-func (c config) waitingForSetup() bool { return len(c.Shares) == 0 }
 func waitingForSetup(home string) bool {
 	b, err := os.ReadFile(filepath.Join(home, "daemon.ready"))
 	return err == nil && strings.HasPrefix(string(b), "waiting:")

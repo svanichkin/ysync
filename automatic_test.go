@@ -18,7 +18,7 @@ func TestAutomaticNetwork(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := config{Shares: map[string]share{"vault": {Path: t.TempDir()}}}
-	if c.waitingForSetup() || !c.automaticNetwork() {
+	if !(config{}).automaticNetwork() || !c.automaticNetwork() {
 		t.Fatal("expected automatic network without manual endpoints")
 	}
 	if (config{Listen: []string{"tcp://127.0.0.1:9200"}}).automaticNetwork() || (config{Peers: []string{"tcp://127.0.0.1:9200"}}).automaticNetwork() {
