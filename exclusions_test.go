@@ -57,11 +57,11 @@ func TestFolderMenuPreservesExistingExclusions(t *testing.T) {
 	pick("Синхронизация")
 	pick("Основное")
 	pick("9p2000")
-	if m.top().nav != 1 || m.top().current().name != realRoot || m.top().current().rightIcon() != ">" {
+	if m.top().nav != 2 || m.top().current().name != realRoot || m.top().current().rightIcon() != ">" {
 		t.Fatal("folder path")
 	}
 	for i, want := range []string{"−", "<", "x"} {
-		if m.top().items[i+1].name != want {
+		if m.top().items[i+2].name != want {
 			t.Fatal("folder footer")
 		}
 	}

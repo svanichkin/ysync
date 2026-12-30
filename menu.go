@@ -133,6 +133,9 @@ func (m *classic) finish(r menuResult) {
 		return
 	}
 	switch r.args[0] {
+	case "archive":
+		m.showArchive(r.archive)
+		return
 	case "status", "logs":
 		if r.text == "" {
 			r.text = "Нет записей"

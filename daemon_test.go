@@ -97,3 +97,24 @@ func TestDaemonOnlineBeforeSetup(t *testing.T) {
 		t.Fatal("stale readiness")
 	}
 }
+
+func TestProfileLog(t *testing.T) {
+	home := t.TempDir()
+	target := filepath.Join(home, "ysync.err")
+	if err := os.WriteFile(target, []byte("first"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := openLog(home, "err")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(" second"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(logPath(home, "err")); err != nil || string(b) != "first second" {
+		t.Fatal(err, string(b))
+	}
+}

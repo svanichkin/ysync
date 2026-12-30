@@ -1,0 +1,21 @@
+name: ysync
+version: ${VERSION}
+arch: ${ARCH}
+platform: linux
+section: net
+priority: optional
+maintainer: s.vanichkin <svanichkin@users.noreply.github.com>
+description: Peer-to-peer folder synchronization over Yggdrasil with a terminal UI
+homepage: https://github.com/svanichkin/ysync
+license: AGPL-3.0-only
+contents:
+  - src: ${BINARY}
+    dst: /usr/bin/ysync
+    file_info:
+      mode: 0755
+  - src: LICENSE
+    dst: /usr/share/doc/ysync/copyright
+  - src: COMMERCIAL.md
+    dst: /usr/share/doc/ysync/COMMERCIAL.md
+  - src: ${NOTICES}
+    dst: /usr/share/doc/ysync/THIRD-PARTY.txt

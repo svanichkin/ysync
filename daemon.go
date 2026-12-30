@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -42,27 +43,38 @@ func running(home string) (bool, error) {
 	}
 	return false, f.Close()
 }
-func logPath(ext string) string {
+func logPath(home, ext string) string {
+	local := filepath.Join(home, "ysync."+ext)
+	if _, err := os.Lstat(local); err == nil {
+		return local
+	}
 	exe, e := os.Executable()
 	if e != nil {
-		panic(e)
+		return local
 	}
 	return filepath.Join(filepath.Dir(exe), "ysync."+ext)
 }
-func openLog(ext string) (*os.File, error) {
-	path := logPath(ext)
+func openLog(home, ext string) (*os.File, error) {
+	path := logPath(home, ext)
+	f, err := openLogFile(path)
+	if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EROFS) {
+		return openLogFile(filepath.Join(home, "ysync."+ext))
+	}
+	return f, err
+}
+func openLogFile(path string) (*os.File, error) {
 	if info, e := os.Lstat(path); e == nil && !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("not a regular log file: %s", path)
 	}
 	return os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 }
 func daemon(ctx context.Context, home string) error {
-	out, e := openLog("out")
+	out, e := openLog(home, "out")
 	if e != nil {
 		return e
 	}
 	defer out.Close()
-	errs, e := openLog("err")
+	errs, e := openLog(home, "err")
 	if e != nil {
 		return e
 	}

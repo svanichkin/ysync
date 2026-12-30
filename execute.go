@@ -22,7 +22,7 @@ func runMenu(ctx context.Context, home string, args []string) menuResult {
 		msg, err = control(home, args[1])
 	case "logs":
 		for _, ext := range []string{"out", "err"} {
-			p := logPath(ext)
+			p := logPath(home, ext)
 			msg += p + "\n"
 			f, e := os.Open(p)
 			if e != nil {
@@ -48,11 +48,12 @@ func runMenu(ctx context.Context, home string, args []string) menuResult {
 	if e, ok := err.(*exec.ExitError); ok && len(e.Stderr) > 0 {
 		msg = string(e.Stderr)
 	}
-	return menuResult{args, strings.TrimSpace(msg), err}
+	return menuResult{args: args, text: strings.TrimSpace(msg), err: err}
 }
 
 type menuResult struct {
-	args []string
-	text string
-	err  error
+	archive *archive
+	args    []string
+	text    string
+	err     error
 }
