@@ -3,15 +3,16 @@ package main
 import (
 	"context"
 	"errors"
-
 	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	y "github.com/svanichkin/yggsync"
+	"github.com/svanichkin/yggsync/folder"
 )
 
 func defaultDeviceName() string {
@@ -188,6 +189,42 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		}
 		c.Shares[a[2]] = s
 		return save(home, c)
+	case "repath":
+		if !linked || len(a) < 7 {
+			return usage("device")
+		}
+		id := a[2]
+		s, ok := c.Shares[id]
+		if !ok || s.groupFor(d) != a[3] || s.Path != a[4] || !slices.Contains(s.Devices, d) || !slices.Equal(s.Devices, a[6:]) {
+			return errors.New("Папка или список устройств изменились")
+		}
+		next, err := canonical(a[5])
+		if err != nil {
+			return err
+		}
+		if next == s.Path {
+			return nil
+		}
+		if inside(s.Path, next) || inside(next, s.Path) {
+			return errors.New("Выберите папку, не пересекающуюся с прежней")
+		}
+		s.Path = next
+		c.Shares[id] = s
+		if err := c.validate(home); err != nil {
+			return err
+		}
+		opts, err := s.options(5*time.Second, c.Rules, nil)
+		if err != nil {
+			return err
+		}
+		// Adopt exactly once while the daemon has yielded its index. A missing
+		// mount on a later start must still be treated as unavailable.
+		opts.Adopt = true
+		f, err := folder.Share(n, id, next, opts)
+		if err != nil {
+			return err
+		}
+		return errors.Join(save(home, c), f.Close())
 	case "remove-group":
 		if !linked || len(a) != 3 {
 			return usage("device")

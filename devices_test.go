@@ -147,8 +147,16 @@ func TestDeviceFolders(t *testing.T) {
 		if i == 0 {
 			pick("Documents")
 			path, err := canonical(notes)
-			if err != nil || m.top().current().name != path || m.top().current().rightIcon() != "⧉" {
+			if err != nil || m.top().current().name != path || m.top().current().rightIcon() != ">" {
 				t.Fatal("folder path", m.top().current().name, path, err)
+			}
+			m.open()
+			if m.top().browser == nil || m.top().current().dir != path || m.top().current().mark != "✓" {
+				t.Fatal("expected selected folder")
+			}
+			m.top().browser.finish()
+			if m.busy || m.top().current().name != path {
+				t.Fatal("same path triggered reconfiguration")
 			}
 			pick("−")
 			if m.busy || m.armed == nil || m.armed.confirm != "Удалить навсегда" {
@@ -260,5 +268,49 @@ func TestDisconnectFolderForOneDevice(t *testing.T) {
 	}
 	if data, err := os.ReadFile(file); err != nil || string(data) != "data" {
 		t.Fatal("file changed", err)
+	}
+}
+
+func TestFolderPathChangeChecks(t *testing.T) {
+	home, base := t.TempDir(), t.TempDir()
+	if err := initHome(home); err != nil {
+		t.Fatal(err)
+	}
+	peer := linkTestDevice(t, home)
+	old := makeInputDir(t, base, "original")
+	next := makeInputDir(t, base, "replacement")
+	child := makeInputDir(t, old, "nested")
+	if err := execute(t.Context(), home, []string{"device", "share", peer, "docs", old}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := load(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := cfg.Shares["docs"]
+	for _, args := range [][]string{
+		{"device", "repath", peer, "docs", legacyGroup, s.Path, child, peer},
+		{"device", "repath", peer, "docs", legacyGroup, s.Path, next, peer, "other"},
+		{"device", "repath", peer, "docs", legacyGroup, "changed", next, peer},
+	} {
+		if err := execute(t.Context(), home, args); err == nil {
+			t.Fatal("unexpected change", args)
+		}
+	}
+	m := classic{ctx: t.Context(), home: home}
+	c := m.groupFolders(cfg, peer, legacyGroup, syncGroup{})
+	m.stack = []*column{c}
+	m.open()
+	m.open()
+	if m.top().browser == nil {
+		t.Fatal("no picker")
+	}
+	m.top().browser.close()
+	if m.top().current().key != "folder-path" || m.busy {
+		t.Fatal("cancel changed selection")
+	}
+	after, err := load(home)
+	if err != nil || after.Shares["docs"].Path != s.Path {
+		t.Fatal("path changed", err)
 	}
 }

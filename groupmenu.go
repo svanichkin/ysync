@@ -98,7 +98,9 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 			continue
 		}
 		folder := new(column)
-		m.copyRow(folder, clean(s.Path), s.Path)
+		folder.items = append(folder.items, entry{name: clean(s.Path), key: "folder-path", icon: ">", run: func() {
+			m.changeFolderPath(peer, gid, id, s)
+		}})
 		m.exclusionMenu(folder, id, s, peer)
 		m.navigation(folder, false, deleteItem(func() {
 			m.execute([]string{"device", "deny", peer, id, s.Path})
@@ -119,6 +121,40 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 	}
 	m.groupActions(folders, func() { bind("", "") }, func() { m.execute([]string{"device", "remove-group", peer, gid}) })
 	return folders
+}
+
+func (m *classic) changeFolderPath(peer, gid, id string, s share) {
+	choose := func(dir string) {
+		path, err := canonical(dir)
+		if err != nil {
+			m.message(err.Error())
+			return
+		}
+		if path == s.Path {
+			return
+		}
+		apply := func() { m.execute(append([]string{"device", "repath", peer, id, gid, s.Path, path}, s.Devices...)) }
+		if len(s.Devices) > 1 {
+			prompt := new(column)
+			prompt.add("Изменить для всех устройств", nil, func() { m.back(); apply() })
+			m.navigation(prompt, false)
+			m.push(prompt)
+			return
+		}
+		apply()
+	}
+	m.startBrowser(filepath.Dir(s.Path), choose)
+	c := m.top()
+	if c.browser == nil {
+		return
+	}
+	for i := range c.items {
+		if c.items[i].dir == s.Path {
+			c.pos = i
+			c.browser.selectEntry(&c.items[i])
+			break
+		}
+	}
 }
 
 func (m *classic) groupActions(c *column, add, remove func()) {

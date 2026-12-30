@@ -155,6 +155,42 @@ func TestGroupExchange(t *testing.T) {
 	if err != nil || len(cb.Shares) != 1 || cb.Shares[fid].Path == "" || cb.Shares[fid].groupFor(aa) != gid {
 		t.Fatal("unexpected shares", err)
 	}
+	replacement := makeInputDir(t, parent, "Новая")
+	m.open()
+	if m.top().current().key != "folder-path" {
+		t.Fatal("missing path action")
+	}
+	m.open()
+	if m.top().browser == nil || m.top().current().name != "Локальные" {
+		t.Fatal("current path not selected")
+	}
+	for i, e := range m.top().items {
+		if e.name == "Новая" {
+			m.top().pos = i
+			m.open()
+			break
+		}
+	}
+	m.top().browser.finish()
+	select {
+	case r := <-m.done:
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		m.busy = false
+		m.finish(r)
+	case <-ctx.Done():
+		t.Fatal("path change timeout")
+	}
+	want, err := canonical(replacement)
+	if err != nil || m.top().current().name != want {
+		t.Fatal("new path not shown", err)
+	}
+	await("restored file in new folder", func() bool { b, _ := os.ReadFile(filepath.Join(replacement, "note")); return string(b) == "hello" })
+	cb, err = load(b)
+	if err != nil || cb.Shares[fid].Path != want || cb.Shares[fid].groupFor(aa) != gid {
+		t.Fatal("broken binding", err)
+	}
 	if err := editGroup(a, bb, gid, "Личные", "Архив"); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +203,7 @@ func TestGroupExchange(t *testing.T) {
 		c, _ := load(a)
 		return c.Groups[bb][gid].Deleted && len(c.Shares[fid].Devices) == 0 && len(c.Shares[other].Devices) == 0
 	})
-	for _, dir := range []string{src, dest} {
+	for _, dir := range []string{src, dest, replacement} {
 		if data, err := os.ReadFile(filepath.Join(dir, "note")); err != nil || string(data) != "hello" {
 			t.Fatal("lost synced file", err)
 		}
