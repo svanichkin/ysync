@@ -88,11 +88,16 @@ func (m *classic) init() {
 	m.sub(root, "Демон", d)
 	root.items[len(root.items)-1].key = "daemon"
 	folders := new(column)
+	exclusions := new(column)
 	for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
 		m.folderMenu(folders, name, cfg.Shares[name], cfg.Rules)
+		m.exclusionMenu(exclusions, name, cfg.Shares[name])
 	}
 	m.navigation(folders, false, entry{name: "+", tone: [3]int{40, 200, 70}, run: m.chooseFolder})
 	root.add("Синхронизировать", folders, nil)
+	if len(cfg.Shares) > 0 {
+		m.sub(root, "Исключить", exclusions)
+	}
 	devices := new(column)
 	devices.add("Мой адрес", nil, func() {
 		key, e := readKey(m.home)
@@ -135,23 +140,7 @@ func (m *classic) init() {
 }
 func (m *classic) folderMenu(parent *column, name string, s share, general folder.Rules) {
 	c := new(column)
-	c.add("ID · "+name, nil, func() { m.message(name) })
 	c.add(shortPath(s.Path), nil, func() { m.message(s.Path) })
-	paths := new(column)
-	paths.add("Текущие правила", nil, func() {
-		included := strings.Join(s.Include, "\n")
-		if included == "" {
-			included = "Всё"
-		}
-		m.message("Включено\n" + included + "\nИсключено\n" + strings.Join(s.Exclude, "\n"))
-	})
-	m.form(paths, "Только эта ветка", []string{"only", name}, "Путь")
-	m.form(paths, "Включить путь", []string{"include", name}, "Путь")
-	m.form(paths, "Исключить путь", []string{"exclude", name}, "Путь")
-	if len(s.Include) > 0 {
-		m.command(paths, "Сбросить включения", "only", name)
-	}
-	m.sub(c, "Что синхронизировать", paths)
 	policies := new(column)
 	local := s.localRules()
 	m.command(policies, "Общие правила", "policy", name, "auto")
@@ -277,6 +266,10 @@ func (m *classic) finish(r menuResult) {
 			break
 		}
 		c := m.top()
+		if r.args[0] == "exclude" && prev.current().key == "add-exclusion" {
+			c.pos = max(0, slices.IndexFunc(c.items, func(e entry) bool { return e.key == "exclude:"+r.args[2] }))
+			return
+		}
 		if r.args[0] == "rule" && prev.current().name == "+" {
 			for j, e := range c.items {
 				if e.name == r.args[2] {

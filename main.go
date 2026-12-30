@@ -40,6 +40,7 @@ const help = `ysync [-home DIR] COMMAND
   unshare NAME                    stop sharing locally and keep files
   only NAME [PATH...]             replace subscriptions (no paths means all)
   include NAME PATH               subscribe to a file or subtree
+  unexclude NAME PATH             remove an exclusion without changing includes
   exclude NAME PATH               omit a file or subtree (takes priority)
   policy NAME auto|ask|both|newest
   rule @|NAME SELECTOR ACTION     @ for global, e.g. rule @ text merge
@@ -164,7 +165,7 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 	}
 	// Config edits never open the running node's index.
 	switch cmd {
-	case "rule", "share", "only", "include", "exclude", "policy", "listen", "peer":
+	case "rule", "share", "only", "include", "exclude", "unexclude", "policy", "listen", "peer":
 		lock, e := waitLock(ctx, home, "config.lock")
 		if e != nil {
 			return e
@@ -440,6 +441,11 @@ func (c *config) edit(cmd string, a []string) error {
 		p, e := rulePath(a[1])
 		if e != nil {
 			return e
+		}
+		if cmd == "unexclude" {
+			s.Exclude = slices.DeleteFunc(s.Exclude, func(v string) bool { return v == p })
+			c.Shares[a[0]] = s
+			return nil
 		}
 		add := &s.Include
 		if cmd == "exclude" {

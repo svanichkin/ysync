@@ -72,6 +72,8 @@ func TestDaemonReload(t *testing.T) {
 	expect(false)
 	run("exclude", "docs", "private")
 	expect(false)
+	run("unexclude", "docs", "private")
+	expect(false)
 	run("device", "add", address(key))
 	expect(false)
 	run("device", "remove", address(key))
