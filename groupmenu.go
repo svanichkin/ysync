@@ -10,7 +10,7 @@ import (
 )
 
 func (m *classic) syncMenu(cfg config, peer string) *column {
-	list := new(column)
+	list := &column{dashed: true}
 	m.copyRow(list, peer, peer)
 	groups := cfg.groupsFor(peer)
 	maps.DeleteFunc(groups, func(_ string, g syncGroup) bool { return g.Deleted })

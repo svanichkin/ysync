@@ -306,6 +306,14 @@ func TestSyncList(t *testing.T) {
 			t.Fatalf("row %d: %q", y, r)
 		}
 	}
+	m.back()
+	m.shift = 0
+	m.draw(screen)
+	for _, y := range []int{10, 12} {
+		if r, _, _, _ := screen.GetContent(47, y); r != '┄' {
+			t.Fatalf("sync list row %d: %q", y, r)
+		}
+	}
 	if !validName.MatchString(newSyncID()) {
 		t.Fatal("expected valid generated ID")
 	}
