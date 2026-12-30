@@ -249,6 +249,9 @@ func (m *classic) draw(s tcell.Screen) {
 			}
 			available := width
 			icon := e.rightIcon()
+			if m.armed == &c.items[j] {
+				icon = ""
+			}
 			if icon != "" {
 				available -= 2
 			}

@@ -81,7 +81,9 @@ func TestExclusionMenu(t *testing.T) {
 			t.Fatal("focus")
 		}
 		pick(tc.path)
-		pick("−")
+		if m.armed == nil || len(m.stack) != 7 || m.busy || m.top().preview() != nil {
+			t.Fatal("expected inline confirmation", tc.path)
+		}
 		m.open()
 		check()
 	}

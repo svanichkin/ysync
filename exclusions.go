@@ -13,10 +13,10 @@ func (m *classic) exclusionMenu(parent *column, name string, s share, peer strin
 	s.Exclude = append(slices.Clone(s.Exclude), paths...)
 	change := func(action, p string) { m.execute([]string{"device", action, peer, name, p, s.Path}) }
 	for _, p := range paths {
-		detail := new(column)
-		m.navigation(detail, false, deleteItem(func() { change("unexclude", p) }))
-		c.add(clean(p), detail, nil)
-		c.items[len(c.items)-1].key = "exclude:" + p
+		c.items = append(c.items, entry{
+			name: clean(p), key: "exclude:" + p, icon: "−",
+			confirm: "Снять исключение?", run: func() { change("unexclude", p) },
+		})
 	}
 	m.navigation(c, false, entry{name: "+", key: "add-exclusion", tone: [3]int{40, 200, 70}, run: func() {
 		m.pickExclusion(s, ".", change)
