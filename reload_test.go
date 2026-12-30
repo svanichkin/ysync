@@ -94,4 +94,8 @@ func TestDaemonReload(t *testing.T) {
 	expect(true)
 	run("listen", "add", uri)
 	expect(false)
+	run("unshare", "docs")
+	expect(false)
+	run("unshare", "vault")
+	expect(true)
 }

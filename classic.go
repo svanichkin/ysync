@@ -95,7 +95,7 @@ func (e entry) rightIcon() string {
 func (c *column) width(cols int) int {
 	w := max(3, c.minWidth)
 	for _, e := range c.items {
-		n := uniseg.StringWidth(e.label())
+		n := max(uniseg.StringWidth(e.label()), uniseg.StringWidth(e.confirm))
 		if e.rightIcon() != "" {
 			n += 2
 		}
@@ -125,6 +125,9 @@ func (m *classic) mouse(v *tcell.EventMouse) {
 				for a.level < len(m.stack)-1 {
 					m.back()
 				}
+			}
+			if m.top().pos != a.index {
+				m.armed = nil
 			}
 			m.top().pos = a.index
 			if a.level == level && m.top().current().field == nil {
@@ -200,6 +203,9 @@ func (m *classic) draw(s tcell.Screen) {
 				cv.text(l-1, y, strings.Repeat(" ", width+2), fg, bg)
 			}
 			label := e.label()
+			if m.armed == &c.items[j] {
+				label = e.confirm
+			}
 			editing := j == c.pos && i == level && e.field != nil
 			if editing {
 				if *e.field == "" {

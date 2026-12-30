@@ -156,7 +156,10 @@ func (m *classic) folderMenu(parent *column, name string, s share) {
 		}
 	}
 	m.sub(c, "При конфликте", policies)
-	m.sub(parent, filepath.Base(s.Path), c)
+	m.navigation(c, false, entry{name: "🗑", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
+		m.execute([]string{"unshare", name, s.Path})
+	}})
+	parent.add(filepath.Base(s.Path), c, nil)
 	parent.items[len(parent.items)-1].key = "share:" + name
 }
 
@@ -229,26 +232,32 @@ func (m *classic) finish(r menuResult) {
 	old := m.stack
 	m.init()
 	m.refresh()
-	if r.args[0] == "init" || r.args[0] == "share" {
+	switch r.args[0] {
+	case "init", "share", "unshare":
 		for i, e := range m.top().items {
-			if e.name == "Синхронизировать" {
-				m.top().pos = i
-				if r.args[0] == "init" {
-					m.push(e.child)
-				} else {
-					// The browser already animated back to this list.
-					m.stack = append(m.stack, e.child)
-				}
-				break
+			if e.name != "Синхронизировать" {
+				continue
 			}
-		}
-		if r.args[0] == "share" {
-			for i, e := range m.top().items {
-				if e.key == "share:"+r.args[1] {
-					m.top().pos = i
-					break
+			m.top().pos = i
+			if r.args[0] == "init" {
+				m.push(e.child)
+				return
+			}
+			m.stack = append(m.stack, e.child)
+			if r.args[0] == "unshare" {
+				if len(old) > 1 {
+					e.child.pos = min(old[1].pos, max(0, e.child.nav-1))
+				}
+				m.slide(old[len(old)-1], -1)
+			} else {
+				for j, item := range e.child.items {
+					if item.key == "share:"+r.args[1] {
+						e.child.pos = j
+						break
+					}
 				}
 			}
+			return
 		}
 		return
 	}

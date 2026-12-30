@@ -41,6 +41,7 @@ func overview(home string) string {
 }
 
 type entry struct {
+	confirm         string
 	dir             string
 	name            string
 	key, mark, icon string
@@ -64,6 +65,7 @@ func (c *column) add(name string, next *column, run func()) {
 func (c *column) current() entry { return c.items[c.pos] }
 
 type classic struct {
+	armed      *entry
 	notice     string
 	home       string
 	stack      []*column
@@ -78,6 +80,7 @@ type classic struct {
 
 func (m *classic) top() *column { return m.stack[len(m.stack)-1] }
 func (m *classic) back() {
+	m.armed = nil
 	if len(m.stack) > 1 {
 		old := m.top()
 		if old.browser != nil && len(m.stack) == old.browser.depth+1 {
@@ -98,11 +101,16 @@ func (m *classic) push(c *column) {
 	m.slide(old, 1)
 }
 func (m *classic) open() {
-	e := m.top().current()
+	c := m.top()
+	e := &c.items[c.pos]
+	if e.confirm != "" && m.armed != e {
+		m.armed = e
+		return
+	}
+	m.armed = nil
 	switch {
 	case e.dir != "":
-		c := m.top()
-		c.browser.enter(&c.items[c.pos])
+		c.browser.enter(e)
 	case e.child != nil:
 		m.push(e.child)
 	case e.run != nil:
@@ -112,6 +120,7 @@ func (m *classic) open() {
 	}
 }
 func (m *classic) move(d int) {
+	m.armed = nil
 	c := m.top()
 	c.pos = (c.pos + d + len(c.items)) % len(c.items)
 }
@@ -178,6 +187,7 @@ func (m *classic) key(k *tcell.EventKey) {
 			for j := 1; j <= len(c.items); j++ {
 				i := (c.pos + j) % len(c.items)
 				if strings.HasPrefix(strings.ToLower(c.items[i].name), strings.ToLower(string(k.Rune()))) {
+					m.armed = nil
 					c.pos = i
 					break
 				}

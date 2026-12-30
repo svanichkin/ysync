@@ -37,6 +37,7 @@ const help = `ysync [-home DIR] COMMAND
   listen add|remove URI           accept a Yggdrasil link, e.g. tcp://0.0.0.0:9200
   peer add|remove URI             connect to a Yggdrasil link
   share NAME DIRECTORY [PATH...]  share all or selected relative subtrees
+  unshare NAME                    stop sharing locally and keep files
   only NAME [PATH...]             replace subscriptions (no paths means all)
   include NAME PATH               subscribe to a file or subtree
   exclude NAME PATH               omit a file or subtree (takes priority)
@@ -179,7 +180,7 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 			return e
 		}
 		return save(home, c)
-	case "device", "status", "conflicts", "resolve", "history", "verify":
+	case "unshare", "device", "status", "conflicts", "resolve", "history", "verify":
 		release, e := acquireIndex(ctx, home)
 		if e != nil {
 			return e
@@ -189,7 +190,7 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 	var c config
 	if snapshot != nil {
 		c = *snapshot
-	} else if cmd != "device" {
+	} else if cmd != "device" && cmd != "unshare" {
 		c, err = load(home)
 		if err != nil {
 			return err
@@ -220,6 +221,36 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 		return err
 	}
 	defer func() { err = errors.Join(err, n.Close()) }()
+	if cmd == "unshare" {
+		if len(a) < 1 || len(a) > 2 || !validName.MatchString(a[0]) {
+			return usage(cmd)
+		}
+		lock, e := waitLock(ctx, home, "config.lock")
+		if e != nil {
+			return e
+		}
+		defer lock.Close()
+		current, e := load(home)
+		if e != nil {
+			return e
+		}
+		s, ok := current.Shares[a[0]]
+		if !ok || len(a) == 2 && a[1] != s.Path {
+			return errors.New("Папка уже отключена или её путь изменился")
+		}
+		delete(current.Shares, a[0])
+		if e = current.validate(home); e != nil {
+			return e
+		}
+		if e = save(home, current); e != nil {
+			return e
+		}
+		// Release this ID only after the updated configuration is durable.
+		if e = folder.Forget(n, a[0]); e != nil {
+			return fmt.Errorf("Папка отключена, ошибка очистки индекса: %w", e)
+		}
+		return nil
+	}
 	if cmd == "device" {
 		if len(a) == 1 && a[0] == "list" {
 			for _, d := range n.Devices() {
