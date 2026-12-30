@@ -173,3 +173,37 @@ func TestFolderBrowserAndConflictChoices(t *testing.T) {
 		t.Fatal("choices")
 	}
 }
+
+func TestDaemonButtonStaysInPlace(t *testing.T) {
+	m := classic{home: t.TempDir()}
+	if err := initHome(m.home); err != nil {
+		t.Fatal(err)
+	}
+	m.init()
+	m.refresh()
+	root := m.top()
+	m.open()
+	panel := m.top()
+	width := panel.width(96)
+	check := func(action, want string, color [3]int, err error) {
+		t.Helper()
+		m.finish(menuResult{args: []string{"daemon", action}, err: err})
+		if len(m.stack) != 2 || m.top() != panel || panel.pos != 0 || panel.width(96) != width || panel.current().name != want || root.current().tone != color {
+			t.Fatalf("%s: %q %v", action, m.top().current().name, root.current().tone)
+		}
+	}
+	red := [3]int{230, 40, 40}
+	check("start", "Запустить", red, errBusy)
+	if m.notice == "" {
+		t.Fatal("missing error")
+	}
+	lock, err := daemonLock(m.home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("start", "Остановить", [3]int{40, 200, 70}, nil)
+	if err := lock.Close(); err != nil {
+		t.Fatal(err)
+	}
+	check("stop", "Запустить", red, nil)
+}

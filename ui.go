@@ -49,9 +49,10 @@ type entry struct {
 	run       func()
 }
 type column struct {
-	items []entry
-	pos   int
-	nav   int
+	minWidth int
+	items    []entry
+	pos      int
+	nav      int
 }
 
 func (c *column) add(name string, next *column, run func()) {
@@ -60,6 +61,7 @@ func (c *column) add(name string, next *column, run func()) {
 func (c *column) current() entry { return c.items[c.pos] }
 
 type classic struct {
+	notice     string
 	home       string
 	stack      []*column
 	hits       []hit
@@ -196,7 +198,9 @@ func interfaceUI(ctx context.Context, home string) error {
 			m.busy = false
 			m.finish(msg)
 		case <-refresh.C:
-			m.refresh()
+			if !m.busy {
+				m.refresh()
+			}
 		case <-tick.C:
 			if m.shift == 0 {
 				tick.Stop()
@@ -210,10 +214,14 @@ func interfaceUI(ctx context.Context, home string) error {
 				paste = v.Start()
 			case *tcell.EventKey:
 				if !m.busy && (!paste || v.Key() == tcell.KeyRune && m.top().current().field != nil) {
+					m.notice = ""
 					m.key(v)
 				}
 			case *tcell.EventMouse:
 				if !m.busy {
+					if v.Buttons() != tcell.ButtonNone {
+						m.notice = ""
+					}
 					m.mouse(v)
 				}
 			case *tcell.EventResize:

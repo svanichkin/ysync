@@ -87,7 +87,7 @@ func (e entry) label() string {
 	return e.name
 }
 func (c *column) width(cols int) int {
-	w := 3
+	w := max(3, c.minWidth)
 	for _, e := range c.items {
 		n := uniseg.StringWidth(e.label())
 		if e.child != nil {
@@ -246,5 +246,8 @@ func (m *classic) draw(s tcell.Screen) {
 	}
 	if m.busy {
 		cv.text(w/2-1, h-2, "…", normal, [3]int{})
+	} else if m.notice != "" {
+		line := wrap(m.notice, w-4)[0]
+		cv.text((w-uniseg.StringWidth(line))/2, h-2, line, orange, [3]int{})
 	}
 }

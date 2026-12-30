@@ -188,6 +188,14 @@ func (m *classic) folderMenu(parent *column, name string, s share) {
 }
 
 func (m *classic) finish(r menuResult) {
+	if r.args[0] == "daemon" {
+		m.notice = ""
+		m.refresh()
+		if r.err != nil {
+			m.notice = r.err.Error()
+		}
+		return
+	}
 	if r.err != nil {
 		if r.text == "" {
 			r.text = r.err.Error()
@@ -284,6 +292,7 @@ func (m *classic) finish(r menuResult) {
 }
 
 func (m *classic) daemonItems(d *column, on bool) {
+	d.minWidth = len([]rune("Перезапустить"))
 	d.items = nil
 	d.pos = 0
 
