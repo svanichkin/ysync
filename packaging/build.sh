@@ -18,7 +18,7 @@ export NOTICES="$work/THIRD-PARTY.txt"
   printf '\nGo runtime\n'
   cat "$(go env GOROOT)/LICENSE"
 } > "$NOTICES"
-cp README.md README.ru.md LICENSE COMMERCIAL.md "$work/"
+cp README.md LICENSE COMMERCIAL.md "$work/"
 for target in darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 linux-armv7 linux-386 linux-riscv64 windows-amd64 windows-arm64 windows-386; do
   export GOOS=${target%-*} GOARCH=${target#*-} GOARM=7 CGO_ENABLED=0
   if [[ $GOARCH == armv7 ]]; then GOARCH=arm; fi
@@ -26,7 +26,7 @@ for target in darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 linux-armv7 linu
   if [[ $GOOS == windows ]]; then exe=ysync.exe; fi
   export BINARY="$work/$exe"
   go build -mod=readonly -trimpath -ldflags="-s -w" -o "$BINARY" .
-  files=("$exe" README.md README.ru.md LICENSE COMMERCIAL.md THIRD-PARTY.txt)
+  files=("$exe" README.md LICENSE COMMERCIAL.md THIRD-PARTY.txt)
   if [[ $GOOS == windows ]]; then
     zip -qj "dist/ysync-$target.zip" "${files[@]/#/$work/}"
   else
@@ -35,8 +35,9 @@ for target in darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 linux-armv7 linu
   if [[ $GOOS == linux ]]; then
     export ARCH=$GOARCH
     if [[ $ARCH == arm ]]; then ARCH=arm7; fi
+    python3 -c 'from string import Template; import os; print(Template(open("packaging/nfpm.yaml").read()).substitute(os.environ))' > "$work/package.yaml"
     for fmt in deb rpm; do
-      nfpm package -f packaging/nfpm.yaml -p "$fmt" -t "dist/ysync-$target.$fmt"
+      nfpm package -f "$work/package.yaml" -p "$fmt" -t "dist/ysync-$target.$fmt"
     done
   fi
 done

@@ -1,6 +1,6 @@
 # ysync
 
-[Русское руководство](README.ru.md) · [Releases](https://github.com/svanichkin/ysync/releases) · [Builds](https://github.com/svanichkin/ysync/actions)
+[Releases](https://github.com/svanichkin/ysync/releases) · [Builds](https://github.com/svanichkin/ysync/actions)
 
 ysync keeps folders in sync between your computers over [Yggdrasil](https://yggdrasil-network.github.io/). Each copy runs its own node. Pair devices by address, choose folders in the terminal, and leave the daemon running when you close the menu. You do not need a storage server or a separate Yggdrasil installation.
 
@@ -8,7 +8,7 @@ A laptop can share Photos with one computer and Documents with another. Each rec
 
 ## Install
 
-Download an archive and `SHA256SUMS` from the [releases page](https://github.com/svanichkin/ysync/releases). Extract the executable and run it in a terminal. The current menus are in Russian.
+Download an archive and `SHA256SUMS` from the [releases page](https://github.com/svanichkin/ysync/releases). Extract the executable and run it in a terminal. The terminal follows your system language and falls back to English. Use `ysync -lang en` to override it.
 
 | System | Builds | Format |
 | --- | --- | --- |
@@ -41,22 +41,41 @@ winget install --manifest .\ysync-winget.yaml
 
 ## Connect two computers
 
-1. Run `ysync` on each computer. Create a profile and start the daemon under **Настройки → Демон → Запустить**.
-2. Open **Устройства → Мой адрес**. Verify the two addresses and add each computer on the other using **Устройства → +**. A network peer has no automatic access to your files.
-3. Open the device, select **Синхронизация → +**, name the group and add a folder. On the other computer, open the same group and select the incoming folder marked **↓**.
+1. Run `ysync` on each computer. Create a profile and start the daemon under **Settings → Daemon → Start**.
+2. Open **Devices → My address**. Verify the two addresses and add each computer on the other using **Devices → +**. A network peer has no automatic access to your files.
+3. Open the device, select **Synchronization → +**, name the group and add a folder. On the other computer, open the same group and select the incoming folder marked **↓**.
 4. Choose a parent directory. For example, receiving `Photos` under `Vault` creates `Vault/Photos`. Sync roots cannot overlap. A new destination must be absent or empty.
 
 To run without the menu after setup, use `ysync -d`. Use `ysync daemon status` or `ysync daemon stop` to manage it. Under a supervisor use `ysync --daemon`. Logs go beside the executable or in the profile if the installation directory is read-only.
 
 ## Recover a file
 
-Open a connected folder's **История**. Choose a timestamp and path, then **Восстановить**. Restoring creates a change that syncs to the other devices. The minus sign permanently discards one local archived copy. **Очистить историю** discards the listed copies for this folder. Viewing history briefly pauses the sync session.
+Open a connected folder's **History**. Choose a timestamp and path, then **Restore**. Restoring creates a change that syncs to the other devices. The minus sign permanently discards one local archived copy. **Clear history** discards the listed copies for this folder. Viewing history briefly pauses the sync session.
 
 - `.yggsync/old` keeps versions replaced or deleted by incoming changes for 30 days.
-- `.yggsync/tmp` holds partial transfers for up to seven days. **Сбросить загрузки** discards resumable parts. Needed data will download again.
-- Pending conflicts appear under **Конфликты**. Configure resolution by file type under **Настройки → Конфликты**.
+- `.yggsync/tmp` holds partial transfers for up to seven days. **Reset downloads** discards resumable parts. Needed data will download again.
+- Pending conflicts appear under **Conflicts**. Configure resolution by file type under **Settings → Conflicts**.
 
 Keep the profile and executable outside synced folders. The profile contains private keys in `identity` and `ygg.json`. Local history is unencrypted. Keep independent backups.
+
+## Command line
+
+Run `ysync help` for the full command list. Set `YSYNC_HOME` or pass `-home DIR` to use a separate profile. Never copy a profile between devices. To set up two computers from the command line, run the following on each one, substituting the verified address of the other computer and an existing local directory.
+
+```sh
+ysync init
+ysync address
+ysync device add ADDRESS
+ysync share vault "$HOME/Vault"
+ysync device allow ADDRESS vault
+ysync -d
+```
+
+The collection ID must match on both computers. To inspect pending conflicts, run `ysync conflicts`. Use `ysync resolve vault ID both` to keep both versions. The command `ysync history` prints the event journal.
+
+You can register a trusted external resolver before starting the daemon. For example, set `YSYNC_RESOLVER_NOTES` to an absolute executable path and run `ysync rule @ '*.md' external:notes`. The helper runs with your account privileges and receives paths to the current copy, the earlier copy and the output file. Write a regular file and exit successfully within five minutes. Failed attempts leave the conflict pending.
+
+For Finder badges on macOS, open the separately built `bin/Ysync Finder.app`, allow the extension in System Settings and enable Finder badges in the daemon menu. macOS may reject an ad hoc signature.
 
 ## Build
 
@@ -67,7 +86,7 @@ go build -o ysync .
 go test -race -timeout 4m ./...
 ```
 
-The terminal UI draws on [Say](https://github.com/svanichkin/say). The sync engine is a [bundled snapshot](third_party/yggsync) of [yggsync](https://github.com/svanichkin/yggsync) with local changes. The [Russian guide](README.ru.md) covers command-line setup, conflict resolvers and Finder badges.
+The terminal UI draws on [Say](https://github.com/svanichkin/say). The sync engine is a [bundled snapshot](third_party/yggsync) of [yggsync](https://github.com/svanichkin/yggsync) with local changes.
 
 ## Licensing
 
