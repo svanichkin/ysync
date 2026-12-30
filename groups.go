@@ -27,6 +27,7 @@ const (
 
 type groupMap map[string]map[string]syncGroup
 type syncGroup struct {
+	Deleted  bool   `json:"deleted,omitempty"`
 	Title    string `json:"title"`
 	Revision uint64 `json:"revision"`
 	Writer   string `json:"writer"`
@@ -54,7 +55,7 @@ func (c config) groupsFor(peer string) map[string]syncGroup {
 		groups = map[string]syncGroup{}
 	}
 	for _, s := range c.Shares {
-		if slices.Contains(s.Devices, peer) && s.groupFor(peer) == legacyGroup && groups[legacyGroup].Title == "" {
+		if slices.Contains(s.Devices, peer) && s.groupFor(peer) == legacyGroup && groups[legacyGroup].Title == "" && !groups[legacyGroup].Deleted {
 			groups[legacyGroup] = syncGroup{Title: "Основное"}
 		}
 	}
@@ -78,7 +79,7 @@ func (c config) catalog(peer string) []byte {
 		}
 		gid := s.groupFor(peer)
 		g, ok := groups[gid]
-		if !ok {
+		if !ok || g.Deleted {
 			continue
 		}
 		label := filepath.Base(s.Path)
@@ -100,7 +101,16 @@ func validCatalog(groups map[string]syncGroup, self, peer string) bool {
 	}
 	seen := map[string]bool{}
 	for id, g := range groups {
-		if !validName.MatchString(id) || !validTitle(g.Title) || g.Revision >= 1<<60 {
+		if !validName.MatchString(id) {
+			return false
+		}
+		if g.Deleted {
+			if len(g.Offers) > 0 {
+				return false
+			}
+			continue
+		}
+		if !validTitle(g.Title) || g.Revision >= 1<<60 {
 			return false
 		}
 		if g.Revision == 0 {
@@ -143,6 +153,17 @@ func mergeCatalog(ctx context.Context, home, self, peer string, data []byte) err
 	}
 	for id, r := range remote {
 		g, known := local[id]
+		// A deleted ID is never reused. An offline rename cannot revive it.
+		if g.Deleted {
+			continue
+		}
+		if r.Deleted {
+			if known {
+				c.detachGroup(peer, id)
+				local[id] = syncGroup{Deleted: true}
+			}
+			continue
+		}
 		if r.Writer == self && !known {
 			continue
 		}
@@ -188,7 +209,7 @@ func editGroup(home, peer, id, old, title string) error {
 	}
 	groups := c.groupsFor(peer)
 	g := groups[id]
-	if g.Title != old {
+	if g.Deleted || g.Title != old {
 		return errors.New("Название уже изменилось")
 	}
 	for other, v := range groups {
@@ -210,7 +231,7 @@ func editGroup(home, peer, id, old, title string) error {
 // bindFolder runs under config.lock. Offers alone never change the local grants.
 func (c *config) bindFolder(home, peer, gid, id, path, offer string) error {
 	g, ok := c.groupsFor(peer)[gid]
-	if !ok {
+	if !ok || g.Deleted {
 		return errors.New("Синхронизация изменилась")
 	}
 	if !validName.MatchString(id) || offer != "" && g.Offers[id] != offer {
@@ -291,4 +312,36 @@ func configureCatalog(ctx context.Context, home, self string, cfg *y.Config) {
 			log.Printf("catalog %s: %v", peer, err)
 		}
 	}
+}
+
+// Detach only this pair's grants. Keep the local paths, data and filters
+// so a later explicit reconnection cannot silently widen access.
+func (c *config) detachGroup(peer, id string) {
+	for name, s := range c.Shares {
+		if s.groupFor(peer) != id || !slices.Contains(s.Devices, peer) {
+			continue
+		}
+		s.Devices = slices.DeleteFunc(s.Devices, func(d string) bool { return d == peer })
+		delete(s.Groups, peer)
+		c.Shares[name] = s
+	}
+}
+
+// CLI share/allow normally use the implicit default group. Once deleted,
+// it must not be resurrected or hide subsequent explicit grants.
+func (c *config) grantDefault(peer, self string, s *share) {
+	groups := c.Groups[peer]
+	if !groups[legacyGroup].Deleted || s.Groups[peer] != "" {
+		return
+	}
+	id := newSyncID()
+	title := filepath.Base(s.Path)
+	if !validTitle(title) {
+		title = "Основное"
+	}
+	groups[id] = syncGroup{Title: title, Revision: 1, Writer: self}
+	if s.Groups == nil {
+		s.Groups = map[string]string{}
+	}
+	s.Groups[peer] = id
 }

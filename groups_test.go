@@ -162,6 +162,16 @@ func TestGroupExchange(t *testing.T) {
 		c, _ := load(b)
 		return c.Groups[aa][gid].Title == "Архив" && c.Shares[fid].Path == cb.Shares[fid].Path
 	})
+	run(b, "device", "remove-group", aa, gid)
+	await("remote deletion", func() bool {
+		c, _ := load(a)
+		return c.Groups[bb][gid].Deleted && len(c.Shares[fid].Devices) == 0 && len(c.Shares[other].Devices) == 0
+	})
+	for _, dir := range []string{src, dest} {
+		if data, err := os.ReadFile(filepath.Join(dir, "note")); err != nil || string(data) != "hello" {
+			t.Fatal("lost synced file", err)
+		}
+	}
 }
 func (m *classic) focusTestOffer(t *testing.T, name string) {
 	t.Helper()
@@ -209,6 +219,30 @@ func TestConcurrentGroupRenames(t *testing.T) {
 	if ca.Groups[bb][id].Title == "" || ca.Groups[bb][id].Title != cb.Groups[aa][id].Title || ca.Groups[bb][id].Writer != max(aa, bb) {
 		t.Fatal("rename divergence")
 	}
+	if err := execute(t.Context(), a, []string{"device", "remove-group", bb, id}); err != nil {
+		t.Fatal(err)
+	}
+	if err := editGroup(b, aa, id, cb.Groups[aa][id].Title, "Офлайн"); err != nil {
+		t.Fatal(err)
+	}
+	ca, _ = load(a)
+	cb, _ = load(b)
+	for range 2 {
+		if err := mergeCatalog(t.Context(), a, aa, bb, cb.catalog(aa)); err != nil {
+			t.Fatal(err)
+		}
+		if err := mergeCatalog(t.Context(), b, bb, aa, ca.catalog(bb)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ca, _ = load(a)
+	cb, _ = load(b)
+	if !ca.Groups[bb][id].Deleted || !cb.Groups[aa][id].Deleted {
+		t.Fatal("offline rename revived group")
+	}
+	if err := editGroup(a, bb, newSyncID(), "", "Семья"); err != nil {
+		t.Fatal(err)
+	}
 }
 func TestCatalogRequiresCurrentOffer(t *testing.T) {
 	h := t.TempDir()
@@ -239,5 +273,68 @@ func TestCatalogRequiresCurrentOffer(t *testing.T) {
 	c, err := load(h)
 	if err != nil || len(c.Shares) != 0 {
 		t.Fatal("unsolicited share", err)
+	}
+}
+
+func TestRemoveGroupMenu(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	if err := initHome(home); err != nil {
+		t.Fatal(err)
+	}
+	peer := linkTestDevice(t, home)
+	run := func(args ...string) {
+		t.Helper()
+		if err := execute(t.Context(), home, args); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("device", "share", peer, "docs", dir)
+	file := filepath.Join(dir, "keep")
+	if err := os.WriteFile(file, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := classic{home: home, ctx: t.Context()}
+	m.init()
+	for _, title := range []string{"Устройства", "Ноутбук", "Синхронизация", "Основное"} {
+		m.focusChild(title)
+	}
+	c := m.top()
+	if len(m.stack) != 5 || c.items[c.nav+1].name != "−" {
+		t.Fatal("missing group removal")
+	}
+	c.pos = c.nav + 1
+	m.open()
+	if m.busy || m.armed == nil || m.armed.confirm != "✓" {
+		t.Fatal("missing confirmation")
+	}
+	m.move(-1)
+	if m.armed != nil {
+		t.Fatal("confirmation not cancelled")
+	}
+	m.move(1)
+	m.open()
+	m.open()
+	select {
+	case r := <-m.done:
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		m.busy = false
+		m.finish(r)
+	case <-time.After(4 * time.Second):
+		t.Fatal("delete timed out")
+	}
+	cfg, err := load(home)
+	if err != nil || len(cfg.Shares["docs"].Devices) != 0 || len(m.stack) != 4 || m.top().nav != 1 {
+		t.Fatal("removed group still active", err)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "keep" {
+		t.Fatal("lost file", err)
+	}
+	run("device", "allow", peer, "docs")
+	cfg, err = load(home)
+	id := cfg.Shares["docs"].groupFor(peer)
+	if err != nil || id == legacyGroup || cfg.Groups[peer][id].Title == "" {
+		t.Fatal("missing reconnected folder", err)
 	}
 }

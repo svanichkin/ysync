@@ -13,6 +13,7 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 	list := new(column)
 	m.copyRow(list, peer, peer)
 	groups := cfg.groupsFor(peer)
+	maps.DeleteFunc(groups, func(_ string, g syncGroup) bool { return g.Deleted })
 	ids := slices.Sorted(maps.Keys(groups))
 	slices.SortStableFunc(ids, func(a, b string) int { return cmp.Compare(groups[a].Title, groups[b].Title) })
 	if len(ids) > 0 {
@@ -54,7 +55,7 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 	return list
 }
 func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *column {
-	folders := &column{pos: 1}
+	folders := &column{pos: 1, dashed: true}
 	folders.add("Название", nil, nil)
 	folders.items[0].key = "group-title"
 	bind := func(id, offer string) {
@@ -103,7 +104,11 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 	if len(folders.items) > 1 {
 		folders.apart = 1
 	}
-	m.navigation(folders, false, entry{name: "+", key: "new-folder", tone: [3]int{40, 200, 70}, run: func() { bind("", "") }})
+	add := entry{name: "+", key: "new-folder", tone: [3]int{40, 200, 70}, run: func() { bind("", "") }}
+	remove := entry{name: "−", key: "remove-group", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
+		m.execute([]string{"device", "remove-group", peer, gid})
+	}}
+	m.navigation(folders, false, add, remove)
 	return folders
 }
 

@@ -285,12 +285,25 @@ func TestSyncList(t *testing.T) {
 	m.focusChild("Основное")
 	m.move(1)
 	c := m.top()
-	if c.nav != 3 || len(c.items) != 6 || c.pos != 2 {
+	if c.nav != 3 || len(c.items) != 7 || c.pos != 2 {
 		t.Fatal("folder list layout")
 	}
-	for i, want := range []string{"Название", "Папка А", "Папка Б", "+", "<", "x"} {
+	for i, want := range []string{"Название", "Папка А", "Папка Б", "+", "−", "<", "x"} {
 		if c.items[i].name != want {
 			t.Fatal(i, c.items[i].name)
+		}
+	}
+	screen := tcell.NewSimulationScreen("UTF-8")
+	if err := screen.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Fini()
+	screen.SetSize(96, 24)
+	m.shift = 0
+	m.draw(screen)
+	for _, y := range []int{9, 12} {
+		if r, _, _, _ := screen.GetContent(47, y); r != '┄' {
+			t.Fatalf("row %d: %q", y, r)
 		}
 	}
 	if !validName.MatchString(newSyncID()) {

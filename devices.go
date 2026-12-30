@@ -188,6 +188,19 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		}
 		c.Shares[a[2]] = s
 		return save(home, c)
+	case "remove-group":
+		if !linked || len(a) != 3 {
+			return usage("device")
+		}
+		groups := c.groupsFor(d)
+		g, ok := groups[a[2]]
+		if !ok || g.Deleted {
+			return errors.New("Синхронизация уже удалена")
+		}
+		c.detachGroup(d, a[2])
+		groups[a[2]] = syncGroup{Deleted: true}
+		c.putGroups(d, groups)
+		return save(home, c)
 	case "bind":
 		if len(a) != 6 || !linked {
 			return usage("device")
@@ -207,6 +220,7 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 			return err
 		}
 		s := c.Shares[a[2]]
+		c.grantDefault(d, n.Address(), &s)
 		s.Devices = []string{d}
 		c.Shares[a[2]] = s
 		return save(home, c)
@@ -226,6 +240,7 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 			delete(s.Groups, d)
 		}
 		if a[0] == "allow" {
+			c.grantDefault(d, n.Address(), &s)
 			s.Devices = append(s.Devices, d)
 			slices.Sort(s.Devices)
 		}

@@ -169,12 +169,16 @@ func (m *classic) draw(s tcell.Screen) {
 		frame := frameLinesOf(seed+uint64(i)+1, false, false)
 		height := c.slot(len(c.items))
 		frame.draw(&cv, top-1, l-2, width+4, height+2, color)
+		line := "─"
+		if c.dashed {
+			line = "┄"
+		}
 		drawDivider := func(row int) {
 			divider := top + row
 			if divider >= 2 && divider < h-2 {
 				at := (float64(row) + 0.5) / float64(height)
 				cv.set(divider, l-2, leftTs[frame.weight(3, at)], color)
-				cv.text(l-1, divider, strings.Repeat("─", width+2), color, [3]int{})
+				cv.text(l-1, divider, strings.Repeat(line, width+2), color, [3]int{})
 				cv.set(divider, l+width+1, rightTs[frame.weight(1, at)], color)
 			}
 		}
