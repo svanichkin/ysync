@@ -54,20 +54,21 @@ func TestDeviceFolders(t *testing.T) {
 		pick("+")
 		*m.top().current().field = addr
 		m.open()
-		if e := m.top().current(); e.name != "Имя" || e.field == nil {
-			t.Fatal("name field")
+		if !m.busy || m.top().nav != 1 {
+			t.Fatal("address should submit immediately")
 		}
-		*m.top().current().field = "Ноутбук"
-		m.open()
 		wait()
-		if len(m.stack) != 3 || m.stack[1].slot(1) != 2 || m.stack[1].current().name != "Ноутбук" || m.stack[1].current().key != "peer:"+addr {
+		if len(m.stack) != 3 || m.stack[1].slot(1) != 2 || m.stack[1].current().name != addr || m.stack[1].current().key != "peer:"+addr {
 			t.Fatal("device card")
 		}
+		learnDeviceName(m.home, addr, "Ноутбук")
+		m.refresh()
 		if f := m.top().current().field; f == nil || *f != "Ноутбук" || m.top().items[1].name != addr {
 			t.Fatal("linked device name")
 		}
 		*m.top().current().field = "Дома"
 		m.move(1)
+		learnDeviceName(m.home, addr, "Сброс")
 		cfg, err := load(m.home)
 		if err != nil || cfg.Names[addr] != "Дома" || m.stack[1].current().name != "Дома" {
 			t.Fatal("rename", err)

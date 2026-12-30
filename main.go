@@ -214,6 +214,17 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 		if len(a) != 0 {
 			return usage(cmd)
 		}
+		cfg.DeviceName = func() string {
+			current, err := load(home)
+			if err != nil {
+				return ""
+			}
+			if name := current.Names[addr]; name != "" {
+				return name
+			}
+			return defaultDeviceName()
+		}
+		cfg.OnDeviceName = func(peer, name string) { learnDeviceName(home, peer, name) }
 		net, e := openOverlay(home, key, c)
 		if e != nil {
 			return e

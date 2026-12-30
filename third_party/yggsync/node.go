@@ -42,6 +42,12 @@ import (
 
 // Config is what a Node is opened with.
 type Config struct {
+	// DeviceName supplies an optional display label for a verified peer.
+	// OnDeviceName receives untrusted display text, never an identity.
+	// Both callbacks may run concurrently.
+	DeviceName   func() string
+	OnDeviceName func(peer, name string)
+
 	// Exclude maps collection, then direct peer, to keys or subtrees omitted
 	// in both directions. Existing copies remain on disk.
 	Exclude map[string]map[string][]string

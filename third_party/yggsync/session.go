@@ -30,6 +30,7 @@ const (
 )
 
 type helloMsg struct {
+	Name        string   `json:"name,omitempty"`
 	Proto       int      `json:"proto"`
 	Collections []string `json:"collections"`
 	Key         []byte   `json:"key"` // it signs with
@@ -303,7 +304,14 @@ func (s *Session) answer(ctx context.Context, method string, params json.RawMess
 		if h.Proto != protocol {
 			return nil, &rpcError{codeProto, fmt.Sprintf("speaks protocol %d alone", protocol)}
 		}
-		return s.hello(), s.met(h.Key)
+		if err := s.met(h.Key); err != nil {
+			return nil, err
+		}
+		reply := s.hello()
+		if name := s.node.cfg.DeviceName; name != nil {
+			reply.Name = name()
+		}
+		return reply, nil
 	case "changed":
 		s.pullSoon()
 		return nil, nil
@@ -473,6 +481,9 @@ func (s *Session) Pull(ctx context.Context) error {
 	}
 	if err := s.met(h.Key); err != nil {
 		return err
+	}
+	if receive := s.node.cfg.OnDeviceName; receive != nil && h.Name != "" && len(h.Name) <= 256 {
+		receive(s.peer, h.Name)
 	}
 	var errs []error
 	for _, name := range s.node.names() {

@@ -9,9 +9,29 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	y "github.com/svanichkin/yggsync"
 )
+
+func defaultDeviceName() string {
+	host, _ := os.Hostname()
+	return clean(strings.TrimSuffix(host, ".local"))
+}
+
+func learnDeviceName(home, peer, name string) {
+	name = strings.TrimSpace(name)
+	if name == "" || strings.IndexFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+		return
+	}
+	if _, err := netip.ParseAddr(name); err == nil {
+		return
+	}
+	// Only fill an empty label. saveName checks again under config.lock.
+	if err := saveName(home, peer, "", name); err != nil {
+		return
+	}
+}
 
 func (c *config) setName(d, label string) error {
 	if label == "" || clean(label) != label || len([]rune(label)) > 64 {
@@ -54,8 +74,7 @@ func (m *classic) deviceCard(parent *column, addr, stored string, self bool) *co
 	card := &column{apart: 1}
 	fallback := ""
 	if self {
-		host, _ := os.Hostname()
-		fallback = clean(strings.TrimSuffix(host, ".local"))
+		fallback = defaultDeviceName()
 	}
 	display := func() string {
 		if stored != "" {
@@ -84,6 +103,15 @@ func (m *classic) deviceCard(parent *column, addr, stored string, self bool) *co
 		}
 		value = display()
 	}})
+	if !self {
+		card.items[0].learn = func(name string) {
+			if stored == "" && value == "" && name != "" {
+				stored = name
+				value = name
+				parent.items[index].name = name
+			}
+		}
+	}
 	m.copyRow(card, addr, addr)
 	return card
 }
@@ -269,18 +297,11 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 		item.showConnection(snapshot)
 	}
 	add := new(column)
-	var raw, label string
-	add.items = append(add.items, entry{name: "Адрес", field: &raw}, entry{name: "Имя", field: &label, run: func() {
-		addr := strings.TrimSpace(raw)
-		if addr == "" {
-			add.pos = 0
-			return
+	var raw string
+	add.items = append(add.items, entry{name: "Адрес", field: &raw, run: func() {
+		if addr := strings.TrimSpace(raw); addr != "" {
+			m.execute([]string{"device", "add", addr})
 		}
-		args := []string{"device", "add", addr}
-		if name := strings.TrimSpace(label); name != "" {
-			args = append(args, name)
-		}
-		m.execute(args)
 	}})
 	m.navigation(add, false)
 	m.navigation(c, false, entry{name: "+", tone: [3]int{40, 200, 70}, child: add})

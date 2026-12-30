@@ -95,6 +95,13 @@ func TestLoopback(t *testing.T) {
 		}
 		run(pair[0], "device", "add", address(key))
 	}
+	keyC, err := readKey(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveName(c, address(keyC), "", "Мой ноутбук"); err != nil {
+		t.Fatal(err)
+	}
 	run(a, "share", "vault", x)
 	run(b, "share", "vault", z, "media")
 	run(c, "share", "vault", docs, "documents")
@@ -176,10 +183,6 @@ func TestLoopback(t *testing.T) {
 		}
 	}
 	await(filepath.Join(docs, "documents", "file"), "documents")
-	keyC, err := readKey(c)
-	if err != nil {
-		t.Fatal(err)
-	}
 	connected := entry{key: "peer:" + address(keyC), name: "Ноутбук"}
 	offline := entry{key: "peer:" + address(keyB), name: "Телефон"}
 	deadline := time.Now().Add(6 * time.Second)
@@ -187,11 +190,15 @@ func TestLoopback(t *testing.T) {
 		snapshot := readDiagnostics(a, true)
 		connected.showConnection(snapshot)
 		offline.showConnection(snapshot)
-		if connected.tone == [3]int{40, 200, 70} && offline.tone == [3]int{230, 40, 40} {
+		cfgA, err := load(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfgA.Names[address(keyC)] == "Мой ноутбук" && connected.tone == [3]int{40, 200, 70} && offline.tone == [3]int{230, 40, 40} {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("unexpected device status: %+v", snapshot)
+			t.Fatalf("unexpected device status: %+v name=%q", snapshot, cfgA.Names[address(keyC)])
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -221,4 +228,72 @@ func TestLoopback(t *testing.T) {
 		}
 	}
 	run(b, "verify")
+}
+
+func TestNamesWithoutFolders(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 35*time.Second)
+	defer cancel()
+	a, b := t.TempDir(), t.TempDir()
+	initDevice := func(home, name string) string {
+		t.Helper()
+		if err := initHome(home); err != nil {
+			t.Fatal(err)
+		}
+		key, err := readKey(home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr := address(key)
+		if err := saveName(home, addr, "", name); err != nil {
+			t.Fatal(err)
+		}
+		return addr
+	}
+	aa, bb := initDevice(a, "alien"), initDevice(b, "mtslink")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	uri := "tcp://" + ln.Addr().String()
+	ln.Close()
+	run := func(home string, args ...string) {
+		t.Helper()
+		if err := execute(ctx, home, args); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(a, "device", "add", bb)
+	run(b, "device", "add", aa)
+	run(a, "listen", "add", uri)
+	run(b, "peer", "add", uri)
+	done := make(chan error, 2)
+	for _, home := range []string{a, b} {
+		go func() { done <- command(ctx, home, []string{"start"}, os.Stdout, nil, func() error { return nil }) }()
+	}
+	defer func() {
+		cancel()
+		for range 2 {
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+		}
+	}()
+	for {
+		ca, e := load(a)
+		if e != nil {
+			t.Fatal(e)
+		}
+		cb, e := load(b)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if ca.Names[bb] == "mtslink" && cb.Names[aa] == "alien" {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("missing names", ca.Names[bb], cb.Names[aa])
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
 }

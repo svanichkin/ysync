@@ -9,6 +9,7 @@ import (
 )
 
 type entry struct {
+	learn           func(string)
 	leave           func()
 	confirm         string
 	dir             string
@@ -308,6 +309,12 @@ func (m *classic) refresh() { m.refreshStatus(true) }
 func (m *classic) refreshStatus(full bool) {
 	on, err := running(m.home)
 	diag := readDiagnostics(m.home, on)
+	var names map[string]string
+	if full {
+		if cfg, err := load(m.home); err == nil {
+			names = cfg.Names
+		}
+	}
 	var visit func(*column)
 	visit = func(c *column) {
 		for i := range c.items {
@@ -332,7 +339,10 @@ func (m *classic) refreshStatus(full bool) {
 				}
 				e.indicator(finderSetting(m.home, "status"))
 			default:
-				if strings.HasPrefix(e.key, "peer:") {
+				if addr, ok := strings.CutPrefix(e.key, "peer:"); ok {
+					if name := names[addr]; name != "" && e.child != nil && e.child.items[0].learn != nil {
+						e.child.items[0].learn(clean(name))
+					}
 					e.showConnection(diag)
 				}
 			}
