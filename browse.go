@@ -10,12 +10,6 @@ import (
 	"strings"
 )
 
-func shortPath(path string) string {
-	if home, e := os.UserHomeDir(); e == nil && inside(home, path) {
-		return "~" + strings.TrimPrefix(path, home)
-	}
-	return path
-}
 func (m *classic) chooseFolderFor(choose func(string)) {
 	dir, err := os.UserHomeDir()
 	if err != nil {

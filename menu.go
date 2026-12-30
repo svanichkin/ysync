@@ -194,7 +194,7 @@ func (m *classic) finish(r menuResult) {
 			break
 		}
 		c := m.top()
-		if r.args[0] == "device" && r.args[1] == "share" && prev.current().name == "+" {
+		if r.args[0] == "device" && (r.args[1] == "share" || r.args[1] == "allow") && prev.current().name == "+" {
 			c.pos = max(0, slices.IndexFunc(c.items, func(e entry) bool { return e.key == "share:"+r.args[3] }))
 			return
 		}

@@ -268,7 +268,12 @@ func TestSyncList(t *testing.T) {
 	if err := save(m.home, config{Shares: map[string]share{"a": {Path: a, Policy: "auto"}, "b": {Path: b, Policy: "auto"}}}); err != nil {
 		t.Fatal(err)
 	}
-	linkTestDevice(t, m.home)
+	addr := linkTestDevice(t, m.home)
+	for _, id := range []string{"a", "b"} {
+		if err := execute(t.Context(), m.home, []string{"device", "allow", addr, id}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	m.init()
 	m.focusChild("Устройства")
 	m.focusChild("Ноутбук")
@@ -278,7 +283,7 @@ func TestSyncList(t *testing.T) {
 	if c.nav != 2 || len(c.items) != 5 || c.pos != 1 {
 		t.Fatal("folder list layout")
 	}
-	for i, want := range []string{shortPath(a), shortPath(b), "+", "<", "x"} {
+	for i, want := range []string{"Папка А", "Папка Б", "+", "<", "x"} {
 		if c.items[i].name != want {
 			t.Fatal(i, c.items[i].name)
 		}

@@ -69,8 +69,8 @@ func TestExclusionMenu(t *testing.T) {
 	pick("Устройства")
 	pick("Ноутбук")
 	pick("Папки")
-	pick("Исключить")
 	pick("9p2000")
+	pick("Исключить")
 	for _, tc := range []struct{ choice, path string }{{".test file", "notes/.test file"}, {"✓", "notes"}} {
 		pick("+")
 		pick("notes")

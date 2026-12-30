@@ -234,29 +234,40 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 		card, details := new(column), new(column)
 		m.copyRow(details, addr, addr)
 		m.sub(card, "Адрес", details)
-		folders, exclude := new(column), new(column)
+		folders := new(column)
 		for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
 			s := cfg.Shares[name]
-			on := slices.Contains(s.Devices, addr)
-			op := "allow"
-			if on {
-				op = "deny"
+			if !slices.Contains(s.Devices, addr) {
+				continue
 			}
-			m.command(folders, shortPath(s.Path), "device", op, addr, name, s.Path)
+			folder := new(column)
+			m.copyRow(folder, clean(s.Path), s.Path)
+			m.exclusionMenu(folder, name, s, addr)
+			m.navigation(folder, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
+				m.execute([]string{"device", "deny", addr, name, s.Path})
+			}})
+			folders.add(clean(filepath.Base(s.Path)), folder, nil)
 			item := &folders.items[len(folders.items)-1]
 			item.key = "share:" + name
-			if on {
-				item.indicator(true, nil)
-				m.exclusionMenu(exclude, name, s, addr)
-			}
+			item.indicator(true, nil)
 		}
 		addFolder := entry{name: "+", tone: [3]int{40, 200, 70}, run: func() {
-			m.chooseFolderFor(func(dir string) { m.execute([]string{"device", "share", addr, suggestedID(dir), dir}) })
+			m.chooseFolderFor(func(dir string) {
+				path, err := canonical(dir)
+				if err != nil {
+					m.message(err.Error())
+					return
+				}
+				for name, s := range cfg.Shares {
+					if s.Path == path {
+						m.execute([]string{"device", "allow", addr, name, s.Path})
+						return
+					}
+				}
+				m.execute([]string{"device", "share", addr, suggestedID(path), path})
+			})
 		}}
 		remove := entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() { m.execute([]string{"device", "remove", addr}) }}
-		if len(exclude.items) > 0 {
-			m.sub(folders, "Исключить", exclude)
-		}
 		m.navigation(folders, false, addFolder)
 		card.add("Папки", folders, nil)
 		label := cfg.Names[addr]

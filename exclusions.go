@@ -21,8 +21,7 @@ func (m *classic) exclusionMenu(parent *column, name string, s share, peer strin
 	m.navigation(c, false, entry{name: "+", key: "add-exclusion", tone: [3]int{40, 200, 70}, run: func() {
 		m.pickExclusion(s, ".", change)
 	}})
-	parent.add(filepath.Base(s.Path), c, nil)
-	parent.items[len(parent.items)-1].key = "share:" + name
+	parent.add("Исключить", c, nil)
 }
 
 func (m *classic) pickExclusion(s share, dir string, change func(string, string)) {

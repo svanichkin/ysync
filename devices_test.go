@@ -25,7 +25,12 @@ func TestDeviceFolders(t *testing.T) {
 	if err := execute(m.ctx, m.home, []string{"device", "add", addr, "Локальное имя"}); err == nil {
 		t.Fatal("accepted local alias")
 	}
-	if err := execute(m.ctx, m.home, []string{"share", "notes", t.TempDir()}); err != nil {
+	base := t.TempDir()
+	notes := filepath.Join(base, "Documents")
+	if err := os.Mkdir(notes, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(m.ctx, m.home, []string{"share", "notes", notes}); err != nil {
 		t.Fatal(err)
 	}
 	m.init()
@@ -128,15 +133,32 @@ func TestDeviceFolders(t *testing.T) {
 	}
 	m.back()
 	add()
-	for _, want := range []string{"✓", "", "✓"} {
-		m.open()
+	t.Setenv("HOME", base)
+	for i := range 2 {
+		pick("+")
+		pick("Documents")
+		m.top().browser.finish()
 		wait()
-		if e := m.top().current(); e.key != "share:notes" || e.mark != want {
+		if e := m.top().current(); e.key != "share:notes" || e.name != "Documents" || e.mark != "✓" || e.rightIcon() != ">" {
 			t.Fatal(e)
 		}
+		if i == 0 {
+			pick("Documents")
+			path, err := canonical(notes)
+			if err != nil || m.top().current().name != path || m.top().current().rightIcon() != "⧉" {
+				t.Fatal("folder path", m.top().current().name, path, err)
+			}
+			pick("−")
+			if m.busy || m.armed == nil {
+				t.Fatal("missing confirmation")
+			}
+			m.open()
+			wait()
+			if len(m.stack) != 4 || m.top().nav != 0 {
+				t.Fatal("folder still listed")
+			}
+		}
 	}
-	base := t.TempDir()
-	t.Setenv("HOME", base)
 	if err := os.Mkdir(filepath.Join(base, "media"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -147,8 +169,8 @@ func TestDeviceFolders(t *testing.T) {
 	if e := m.top().current(); e.key != "share:media" || e.mark != "✓" {
 		t.Fatal(e)
 	}
-	pick("Исключить")
 	pick("media")
+	pick("Исключить")
 	if err := os.WriteFile(filepath.Join(base, "media", "demo"), []byte("demo"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -201,4 +223,38 @@ func TestDeviceFolders(t *testing.T) {
 		t.Fatal("remove")
 	}
 	add()
+}
+
+func TestDisconnectFolderForOneDevice(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	if err := initHome(home); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "keep")
+	if err := os.WriteFile(file, []byte("data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) {
+		t.Helper()
+		if err := execute(t.Context(), home, args); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, b := linkTestDevice(t, home), linkTestDevice(t, home)
+	run("share", "docs", dir)
+	run("device", "allow", a, "docs")
+	run("device", "allow", b, "docs")
+	run("device", "exclude", b, "docs", "keep")
+	run("device", "deny", a, "docs")
+	cfg, err := load(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := cfg.Shares["docs"]
+	if !slices.Equal(s.Devices, []string{b}) || !slices.Equal(s.PeerExclude[b], []string{"keep"}) {
+		t.Fatal(s)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "data" {
+		t.Fatal("file changed", err)
+	}
 }
