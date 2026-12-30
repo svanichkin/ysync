@@ -38,15 +38,23 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 	}
 	form := new(column)
 	var title string
-	form.items = []entry{{name: "Название", field: &title, run: func() {
+	create := func() bool {
 		id := newSyncID()
 		if err := editGroup(m.home, peer, id, "", title); err != nil {
 			m.notice = err.Error()
-			return
+			form.pos = 0
+			return false
 		}
 		m.finish(menuResult{args: []string{"newgroup", id}})
-	}}}
-	m.navigation(form, false)
+		return m.top().current().key == "new-folder"
+	}
+	form.items = []entry{{name: "Название", field: &title, run: func() { create() }}}
+	form.discard = func() { title = ""; form.pos = 0 }
+	m.groupActions(form, func() {
+		if create() {
+			m.open()
+		}
+	}, m.back)
 	m.navigation(list, false, entry{name: "+", key: "new-group", tone: [3]int{40, 200, 70}, child: form})
 	return list
 }
@@ -100,12 +108,14 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 	if len(folders.items) > 1 {
 		folders.apart = 1
 	}
-	add := entry{name: "+", key: "new-folder", tone: [3]int{40, 200, 70}, run: func() { bind("", "") }}
-	remove := entry{name: "−", key: "remove-group", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
-		m.execute([]string{"device", "remove-group", peer, gid})
-	}}
-	m.navigation(folders, false, add, remove)
+	m.groupActions(folders, func() { bind("", "") }, func() { m.execute([]string{"device", "remove-group", peer, gid}) })
 	return folders
+}
+
+func (m *classic) groupActions(c *column, add, remove func()) {
+	m.navigation(c, false,
+		entry{name: "+", key: "new-folder", tone: [3]int{40, 200, 70}, run: add},
+		entry{name: "−", key: "remove-group", tone: [3]int{230, 40, 40}, confirm: "✓", run: remove})
 }
 
 // Rebuild changed catalogs without taking focus from an editor or picker.
@@ -114,7 +124,7 @@ func (m *classic) refreshGroups(cfg config) {
 		return
 	}
 	for _, c := range m.stack {
-		if c.browser != nil || c.current().field != nil {
+		if c.discard != nil || c.browser != nil || c.current().field != nil {
 			return
 		}
 	}

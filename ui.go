@@ -20,6 +20,7 @@ type entry struct {
 	run             func()
 }
 type column struct {
+	discard       func()
 	conflictQuery []string
 	apart         int
 	browser       *folderBrowser
@@ -63,6 +64,9 @@ func (m *classic) back() {
 	if len(m.stack) > 1 {
 		old := m.top()
 		old.leaveField()
+		if old.discard != nil {
+			old.discard()
+		}
 		if old.browser != nil && len(m.stack) == old.browser.depth+1 {
 			old.browser.finish()
 			return

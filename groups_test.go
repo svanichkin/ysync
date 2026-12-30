@@ -338,3 +338,71 @@ func TestRemoveGroupMenu(t *testing.T) {
 		t.Fatal("missing reconnected folder", err)
 	}
 }
+
+func TestNewGroupActions(t *testing.T) {
+	home := t.TempDir()
+	if err := initHome(home); err != nil {
+		t.Fatal(err)
+	}
+	peer := linkTestDevice(t, home)
+	m := classic{home: home, ctx: t.Context()}
+	m.init()
+	for _, label := range []string{"Устройства", "Ноутбук", "Синхронизация"} {
+		m.focusChild(label)
+	}
+	list := m.top()
+	m.open()
+	form := m.top()
+	for i, label := range []string{"Название", "+", "−", "<", "x"} {
+		if form.items[i].name != label {
+			t.Fatal("draft layout", i)
+		}
+	}
+	m.move(1)
+	m.open()
+	if m.top() != form || form.pos != 0 || m.notice == "" {
+		t.Fatal("empty name accepted")
+	}
+	*form.current().field = "Черновик"
+	m.move(1)
+	m.move(1)
+	m.open()
+	if m.armed == nil || m.top() != form {
+		t.Fatal("missing confirmation")
+	}
+	m.open()
+	cfg, err := load(home)
+	if err != nil || m.top() != list || len(cfg.groupsFor(peer)) != 0 {
+		t.Fatal("draft persisted", err)
+	}
+	m.open()
+	if form.pos != 0 || *form.current().field != "" {
+		t.Fatal("draft not reset")
+	}
+	base := t.TempDir()
+	t.Setenv("HOME", base)
+	t.Setenv("USERPROFILE", base)
+	makeInputDir(t, base, "Media")
+	*form.current().field = "Тест"
+	m.move(1)
+	m.open()
+	if m.top().browser == nil || m.top().current().name != "Media" {
+		t.Fatal("expected folder picker", m.notice)
+	}
+	m.open()
+	m.top().browser.finish()
+	select {
+	case r := <-m.done:
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		m.busy = false
+		m.finish(r)
+	case <-time.After(5 * time.Second):
+		t.Fatal("bind timeout")
+	}
+	cfg, err = load(home)
+	if err != nil || len(cfg.groupsFor(peer)) != 1 || len(cfg.Shares) != 1 || m.top().current().name != "Media" || *m.top().items[0].field != "Тест" {
+		t.Fatal("wrong group", err)
+	}
+}
