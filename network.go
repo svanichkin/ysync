@@ -5,12 +5,14 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/url"
 	"strconv"
 	"sync"
 
+	ylog "github.com/gologme/log"
 	"github.com/svanichkin/ygg"
 	y "github.com/svanichkin/yggsync"
 	"github.com/svanichkin/yggsync/folder"
@@ -40,7 +42,11 @@ func overlay(key ed25519.PrivateKey, c config) (*ygg.Node, error) {
 	if e := cfg.GenerateSelfSignedCertificate(); e != nil {
 		return nil, e
 	}
-	core, e := ycore.New(cfg.Certificate, nil)
+	// The default gologme logger initializes calldepth on its first write,
+	// which can race between the listener and Core.Stop.
+	logger := ylog.New(io.Discard, "", 0)
+	logger.SetCallDepth(2)
+	core, e := ycore.New(cfg.Certificate, logger)
 	if e != nil {
 		return nil, e
 	}

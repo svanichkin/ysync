@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/gdamore/tcell/v2 v2.8.1
+	github.com/gologme/log v1.3.0
 	github.com/rivo/uniseg v0.4.7
 	github.com/svanichkin/ygg v0.7.3
 	github.com/svanichkin/yggsync v0.0.0
@@ -22,7 +23,6 @@ require (
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/coder/websocket v1.8.16 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect
-	github.com/gologme/log v1.3.0 // indirect
 	github.com/google/btree v1.1.3 // indirect
 	github.com/hjson/hjson-go/v4 v4.7.1 // indirect
 	github.com/lucasb-eyer/go-colorful v1.2.0 // indirect

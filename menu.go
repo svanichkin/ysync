@@ -10,12 +10,6 @@ import (
 )
 
 func (m *classic) execute(args []string) {
-	if args[0] != "daemon" && args[0] != "logs" && args[0] != "finder" && args[0] != "autostart" && args[0] != "init" {
-		if on, _ := running(m.home); on && !waitingForSetup(m.home) {
-			m.message("Сначала остановите демон")
-			return
-		}
-	}
 	m.busy = true
 	go func() { m.done <- runMenu(m.ctx, m.home, args) }()
 }

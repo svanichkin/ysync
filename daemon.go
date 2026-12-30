@@ -16,7 +16,10 @@ import (
 var errBusy = errors.New("ysync daemon already running")
 
 func daemonLock(home string) (*os.File, error) {
-	f, e := os.OpenFile(filepath.Join(home, "daemon.lock"), os.O_RDWR|os.O_CREATE, 0600)
+	return profileLock(home, "daemon.lock")
+}
+func profileLock(home, name string) (*os.File, error) {
+	f, e := os.OpenFile(filepath.Join(home, name), os.O_RDWR|os.O_CREATE, 0600)
 	if e != nil {
 		return nil, e
 	}
@@ -111,39 +114,12 @@ func runDaemon(ctx context.Context, home string, info *log.Logger) error {
 	if _, err := readKey(home); err != nil {
 		return err
 	}
-	c, err := load(home)
-	if err != nil {
-		return err
-	}
-	if err = c.validate(home); err != nil {
-		return err
-	}
-	if c.waitingForSetup() {
-		// No index or network is held while the user configures a fresh profile.
-		if err = os.WriteFile(ready, []byte("waiting:"+token), 0600); err != nil {
-			return err
+	return supervise(ctx, home, info, func(wait bool) error {
+		state := token
+		if wait {
+			state = "waiting:" + token
 		}
-		info.Printf("waiting for folders and network pid=%d", os.Getpid())
-		tick := time.NewTicker(time.Second)
-		defer tick.Stop()
-		for c.waitingForSetup() {
-			select {
-			case <-ctx.Done():
-				return nil
-			case <-tick.C:
-				c, err = load(home)
-				if err != nil {
-					return err
-				}
-			}
-		}
-	}
-	return command(ctx, home, []string{"start"}, func() error {
-		if err := os.WriteFile(ready, []byte(token), 0600); err != nil {
-			return err
-		}
-		info.Printf("ready pid=%d", os.Getpid())
-		return nil
+		return os.WriteFile(ready, []byte(state), 0600)
 	})
 }
 func (c config) waitingForSetup() bool { return len(c.Shares) == 0 || len(c.Peers)+len(c.Listen) == 0 }

@@ -98,9 +98,9 @@ func main() {
 }
 
 func execute(ctx context.Context, home string, args []string) error {
-	return command(ctx, home, args, nil)
+	return command(ctx, home, args, nil, nil)
 }
-func command(ctx context.Context, home string, args []string, ready func() error) (err error) {
+func command(ctx context.Context, home string, args []string, snapshot *config, ready func() error) (err error) {
 	if len(args) == 0 || args[0] == "help" {
 		fmt.Println(help)
 		return nil
@@ -160,17 +160,50 @@ func command(ctx context.Context, home string, args []string, ready func() error
 		fmt.Printf("%s\n%s", file, b)
 		return nil
 	}
-	cfg := y.Config{Key: key, Address: addr, Dir: filepath.Join(home, "state"), OnError: func(name, k string, e error) { log.Printf("%s %q: %v", name, k, e) }}
-	if cmd == "start" || cmd == "sync" {
-		if len(a) != 0 {
-			return usage(cmd)
+	// Config edits never open the running node's index.
+	switch cmd {
+	case "share", "only", "include", "exclude", "policy", "listen", "peer":
+		lock, e := waitLock(ctx, home, "config.lock")
+		if e != nil {
+			return e
 		}
+		defer lock.Close()
 		c, e := load(home)
 		if e != nil {
 			return e
 		}
+		if e = c.edit(cmd, a); e != nil {
+			return e
+		}
 		if e = c.validate(home); e != nil {
 			return e
+		}
+		return save(home, c)
+	case "device", "status", "conflicts", "resolve", "history", "verify":
+		release, e := acquireIndex(ctx, home)
+		if e != nil {
+			return e
+		}
+		defer release()
+	}
+	var c config
+	if snapshot != nil {
+		c = *snapshot
+	} else if cmd != "device" {
+		c, err = load(home)
+		if err != nil {
+			return err
+		}
+		if cmd != "history" {
+			if err = c.validate(home); err != nil {
+				return err
+			}
+		}
+	}
+	cfg := y.Config{Key: key, Address: addr, Dir: filepath.Join(home, "state"), OnError: func(name, k string, e error) { log.Printf("%s %q: %v", name, k, e) }}
+	if cmd == "start" || cmd == "sync" {
+		if len(a) != 0 {
+			return usage(cmd)
 		}
 		if len(c.Peers)+len(c.Listen) == 0 {
 			return errors.New("add a peer or listener first")
@@ -204,19 +237,7 @@ func command(ctx context.Context, home string, args []string, ready func() error
 		}
 		return usage(cmd)
 	}
-	c, err := load(home)
-	if err != nil {
-		return err
-	}
 	switch cmd {
-	case "share", "only", "include", "exclude", "policy", "listen", "peer":
-		if err = c.edit(cmd, a); err != nil {
-			return err
-		}
-		if err = c.validate(home); err != nil {
-			return err
-		}
-		return save(home, c)
 	case "history":
 		if len(a) != 0 {
 			return usage(cmd)
@@ -238,9 +259,6 @@ func command(ctx context.Context, home string, args []string, ready func() error
 		}
 	default:
 		return usage(cmd)
-	}
-	if err = c.validate(home); err != nil {
-		return err
 	}
 	if len(c.Shares) == 0 {
 		return errors.New("no folders configured, run ysync share NAME DIRECTORY")
