@@ -34,7 +34,7 @@ func (h *hudCanvas) set(y, x int, r rune, c [3]int) {
 	if h.inner && (x < 1 || x >= h.w-1 || y < 2 || y >= h.h-2) {
 		return
 	}
-	h.s.SetContent(x, y, r, nil, tcell.StyleDefault.Foreground(rgb(c)).Background(tcell.ColorBlack))
+	h.s.SetContent(x, y, r, nil, tcell.StyleDefault.Foreground(rgb(c)).Background(rgb([3]int{})))
 }
 func clean(s string) string {
 	return strings.Map(func(r rune) rune {
@@ -142,7 +142,7 @@ func (m *classic) draw(s tcell.Screen) {
 	w, h := s.Size()
 	m.cols = w
 	cv := hudCanvas{s, w, h, false}
-	s.Fill(' ', tcell.StyleDefault.Background(tcell.ColorBlack))
+	s.Fill(' ', tcell.StyleDefault.Background(rgb([3]int{})))
 	s.HideCursor()
 	defer s.Show()
 	m.hits = m.hits[:0]

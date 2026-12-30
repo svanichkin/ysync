@@ -515,3 +515,39 @@ func TestMenuDividerRequiresContent(t *testing.T) {
 		}
 	}
 }
+
+func TestClassicUniformBackground(t *testing.T) {
+	screen := tcell.NewSimulationScreen("UTF-8")
+	if err := screen.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Fini()
+	screen.SetSize(128, 34)
+	screen.SetStyle(tcell.StyleDefault.Background(tcell.NewRGBColor(53, 66, 76)))
+	c := new(column)
+	c.add("Адрес", nil, nil)
+	c.add("Синхронизация", nil, nil)
+	c.pos = 1
+	m := classic{stack: []*column{c}}
+	m.navigation(c, false)
+	m.draw(screen)
+	var text, frame, divider bool
+	for y := range 34 {
+		for x := range 128 {
+			r, _, style, _ := screen.GetContent(x, y)
+			_, bg, _ := style.Decompose()
+			if y == 16 && bg == rgb(accent) {
+				continue
+			}
+			if bg != tcell.NewRGBColor(0, 0, 0) {
+				t.Fatalf("unexpected background at %d,%d (%q): %v", x, y, r, bg)
+			}
+			text = text || r == 'А'
+			frame = frame || y == 0 && r != ' '
+			divider = divider || y == 17 && r == '─'
+		}
+	}
+	if !text || !frame || !divider {
+		t.Fatalf("missing text=%v frame=%v divider=%v", text, frame, divider)
+	}
+}
