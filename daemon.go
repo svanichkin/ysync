@@ -123,7 +123,7 @@ func runDaemon(ctx context.Context, home string, info *log.Logger) error {
 		return os.WriteFile(ready, []byte(state), 0600)
 	})
 }
-func (c config) waitingForSetup() bool { return len(c.Shares) == 0 || len(c.Peers)+len(c.Listen) == 0 }
+func (c config) waitingForSetup() bool { return len(c.Shares) == 0 }
 func waitingForSetup(home string) bool {
 	b, err := os.ReadFile(filepath.Join(home, "daemon.ready"))
 	return err == nil && strings.HasPrefix(string(b), "waiting:")
@@ -199,7 +199,7 @@ func control(home, action string) (string, error) {
 	for {
 		select {
 		case e := <-exit:
-			return "", fmt.Errorf("Демон не запущен (%v) · Демон → Журналы", e)
+			return "", fmt.Errorf("Демон не запущен (%v) · Настройки → Демон → Журналы", e)
 		case <-deadline:
 			return "", errors.New("startup still pending, check daemon status")
 		case <-tick.C:

@@ -38,7 +38,7 @@ func TestDaemonReload(t *testing.T) {
 	uri := "tcp://" + addr
 	states := make(chan bool, 32)
 	done := make(chan error, 1)
-	run("share", "vault", t.TempDir())
+	run("listen", "add", uri)
 	go func() {
 		done <- supervise(ctx, home, log.New(io.Discard, "", 0), func(wait bool) error { states <- wait; return nil })
 	}()
@@ -60,7 +60,7 @@ func TestDaemonReload(t *testing.T) {
 		}
 	}
 	expect(true)
-	run("listen", "add", uri)
+	run("share", "vault", t.TempDir())
 	expect(false)
 	awaitPeerCount(t, home, "● Пиры: 0", [3]int{230, 40, 40})
 	func() {
@@ -104,11 +104,17 @@ func TestDaemonReload(t *testing.T) {
 	}
 	conn.Close()
 	c.Listen = nil
+	saved := c.Shares
+	c.Shares = map[string]share{}
 	if err = save(home, c); err != nil {
 		t.Fatal(err)
 	}
 	expect(true)
-	run("listen", "add", uri)
+	c.Shares = saved
+	c.Listen = []string{uri}
+	if err = save(home, c); err != nil {
+		t.Fatal(err)
+	}
 	expect(false)
 	run("unshare", "docs")
 	expect(false)

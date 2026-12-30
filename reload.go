@@ -104,12 +104,17 @@ func supervise(ctx context.Context, home string, info *log.Logger, ready func(bo
 					stop()
 					current = &next
 					retry = time.Time{}
-					if current.waitingForSetup() {
+					// Automatic peer discovery can take longer than the launcher timeout.
+					if current.waitingForSetup() || current.automaticNetwork() && !notified.Load() {
 						if err := publish(true); err != nil {
 							return err
 						}
 
-						info.Printf("waiting for folders and network pid=%d", os.Getpid())
+						if current.waitingForSetup() {
+							info.Printf("waiting for folders pid=%d", os.Getpid())
+						} else {
+							info.Printf("connecting to Yggdrasil pid=%d", os.Getpid())
+						}
 					}
 				}
 			}

@@ -70,7 +70,7 @@ func TestDeviceFolders(t *testing.T) {
 			}
 		}
 	}
-	for i, label := range []string{"Демон", "Устройства", "Настройки", "Конфликты", "x"} {
+	for i, label := range []string{"Устройства", "Настройки", "Конфликты", "x"} {
 		if m.top().items[i].name != label {
 			t.Fatal(i, label)
 		}

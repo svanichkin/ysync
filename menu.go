@@ -56,11 +56,7 @@ func (m *classic) init() {
 	if err != nil {
 		root.add("Ошибка настроек", nil, func() { m.message(err.Error()) })
 	}
-	d := new(column)
 	on, _ := running(m.home)
-	m.daemonItems(d, on)
-	m.sub(root, "Демон", d)
-	root.items[len(root.items)-1].key = "daemon"
 	perFolder := new(column)
 	for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
 		m.folderRules(perFolder, name, cfg.Shares[name], cfg.Rules)
@@ -71,6 +67,10 @@ func (m *classic) init() {
 	m.devicesMenu(devices, cfg, snapshot)
 	root.add("Устройства", devices, nil)
 	settings := new(column)
+	d := new(column)
+	m.daemonItems(d, on)
+	m.sub(settings, "Демон", d)
+	settings.items[len(settings.items)-1].key = "daemon"
 	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
 	peers := entry{key: "peers"}
 	peers.showConnection(snapshot)

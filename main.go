@@ -214,10 +214,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 		if len(a) != 0 {
 			return usage(cmd)
 		}
-		if len(c.Peers)+len(c.Listen) == 0 {
-			return errors.New("add a peer or listener first")
-		}
-		net, e := overlay(key, c)
+		net, e := openOverlay(home, key, c)
 		if e != nil {
 			return e
 		}

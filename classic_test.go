@@ -40,11 +40,8 @@ func TestClassicNavigation(t *testing.T) {
 	key := func(k tcell.Key) { m.key(tcell.NewEventKey(k, 0, 0)) }
 	s.SetSize(96, 24)
 	m.draw(s)
-	for i, e := range m.top().items {
-		if e.name == "Демон" {
-			m.top().pos = i
-		}
-	}
+	key(tcell.KeyDown)
+	key(tcell.KeyRight)
 	key(tcell.KeyRight)
 	m.shift = 0
 	m.draw(s)
@@ -58,7 +55,8 @@ func TestClassicNavigation(t *testing.T) {
 	}
 	t.Log(row.String())
 	key(tcell.KeyLeft)
-	key(tcell.KeyDown)
+	key(tcell.KeyLeft)
+	key(tcell.KeyUp)
 	key(tcell.KeyEnter)
 	if m.stack[0].current().name != "Устройства" || m.top().current().name != "Мой адрес" {
 		t.Fatal("devices")
@@ -105,10 +103,12 @@ func TestClassicMarksAndClose(t *testing.T) {
 	if root.nav != len(root.items)-1 || root.items[root.nav].name != "x" {
 		t.Fatal("root footer")
 	}
+	m.focusChild("Настройки")
+	settings := m.top()
 	var daemon *entry
-	for i := range root.items {
-		if root.items[i].key == "daemon" {
-			daemon = &root.items[i]
+	for i := range settings.items {
+		if settings.items[i].key == "daemon" {
+			daemon = &settings.items[i]
 		}
 	}
 	if daemon == nil || daemon.label() != "● Демон" || daemon.tone != [3]int{230, 40, 40} {
@@ -219,15 +219,16 @@ func TestDaemonButtonStaysInPlace(t *testing.T) {
 	}
 	m.init()
 	m.refresh()
-	root := m.top()
+	m.focusChild("Настройки")
+	settings := m.top()
 	m.open()
 	panel := m.top()
 	width := panel.width(96)
 	check := func(action, want string, color [3]int, err error) {
 		t.Helper()
 		m.finish(menuResult{args: []string{"daemon", action}, err: err})
-		if len(m.stack) != 2 || m.top() != panel || panel.pos != 0 || panel.width(96) != width || panel.current().name != want || root.current().tone != color {
-			t.Fatalf("%s: %q %v", action, m.top().current().name, root.current().tone)
+		if len(m.stack) != 3 || m.top() != panel || panel.pos != 0 || panel.width(96) != width || panel.current().name != want || settings.current().tone != color {
+			t.Fatalf("%s: %q %v", action, m.top().current().name, settings.current().tone)
 		}
 	}
 	red := [3]int{230, 40, 40}
@@ -430,7 +431,7 @@ func TestSettingsWithoutProfile(t *testing.T) {
 	m.init()
 	m.focusChild("Настройки")
 	c := m.top()
-	if c.nav != 2 || c.items[0].name != "Конфликты" || c.items[1].key != "peers" {
+	if c.nav != 3 || c.items[0].key != "daemon" || c.items[1].name != "Конфликты" || c.items[2].key != "peers" {
 		t.Fatal(c.items)
 	}
 	m.message("Первая\n\n  \nВторая")

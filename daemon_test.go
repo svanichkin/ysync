@@ -74,6 +74,9 @@ func TestDaemonWaitsForSetup(t *testing.T) {
 	if state, err := control(home, "status"); err != nil || state != "waiting" {
 		t.Fatal(state, err)
 	}
+	if err := execute(ctx, home, []string{"listen", "add", "tcp://127.0.0.1:9200"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := execute(ctx, home, []string{"share", "vault", t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
