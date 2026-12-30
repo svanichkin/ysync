@@ -74,3 +74,27 @@ func TestFolderConflictList(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestRootConflictArrow(t *testing.T) {
+	m := classic{home: t.TempDir(), ctx: t.Context()}
+	if err := initHome(m.home); err != nil {
+		t.Fatal(err)
+	}
+	for _, configured := range []bool{false, true} {
+		if configured {
+			if err := execute(m.ctx, m.home, []string{"share", "docs", t.TempDir()}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		m.init()
+		found := false
+		for _, e := range m.top().items {
+			if e.name == "Конфликты" {
+				found = e.rightIcon() == ">" && e.run != nil
+			}
+		}
+		if !found {
+			t.Fatalf("missing conflict arrow or action, configured=%v", configured)
+		}
+	}
+}

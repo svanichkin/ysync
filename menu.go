@@ -91,6 +91,7 @@ func (m *classic) init() {
 	} else {
 		root.add("Конфликты", nil, func() { m.message("Нет конфликтов") })
 	}
+	root.items[len(root.items)-1].icon = ">"
 	m.navigation(root, true)
 }
 func (m *classic) folderMenu(parent, perFolder *column, name string, s share, general folder.Rules) {
