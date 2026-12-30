@@ -156,7 +156,7 @@ func (m *classic) folderMenu(parent *column, name string, s share) {
 		}
 	}
 	m.sub(c, "При конфликте", policies)
-	m.navigation(c, false, entry{name: "🗑", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
+	m.navigation(c, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
 		m.execute([]string{"unshare", name, s.Path})
 	}})
 	parent.add(filepath.Base(s.Path), c, nil)

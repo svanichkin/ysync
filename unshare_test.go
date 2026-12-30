@@ -36,7 +36,7 @@ func TestUnshareFromFolderFooter(t *testing.T) {
 	if len(c.items) != c.nav+3 {
 		t.Fatal("footer size")
 	}
-	for i, want := range []string{"🗑", "<", "x"} {
+	for i, want := range []string{"−", "<", "x"} {
 		if c.items[c.nav+i].name != want {
 			t.Fatal("footer order")
 		}
