@@ -21,6 +21,9 @@ func (m *classic) sub(c *column, title string, child *column) {
 	c.add(title, child, nil)
 }
 func (m *classic) form(parent *column, title string, args []string, fields ...string) {
+	parent.add(title, m.formColumn(args, fields...), nil)
+}
+func (m *classic) formColumn(args []string, fields ...string) *column {
 	c := new(column)
 	values := make([]string, len(fields))
 	for i, label := range fields {
@@ -42,7 +45,8 @@ func (m *classic) form(parent *column, title string, args []string, fields ...st
 		}
 		m.execute(cmd)
 	})
-	m.sub(parent, title, c)
+	m.navigation(c, false)
+	return c
 }
 func (m *classic) toggle(c *column, title, key string) {
 	c.add(title, nil, func() {
@@ -97,8 +101,9 @@ func (m *classic) init() {
 		m.message(fmt.Sprint(address(key)))
 	})
 	m.command(devices, "Доверенные", "device", "list")
-	m.form(devices, "Добавить устройство", []string{"device", "add"}, "IPv6")
-	m.sub(root, "Устройства", devices)
+	addDevice := m.formColumn([]string{"device", "add"}, "IPv6")
+	m.navigation(devices, false, entry{name: "+", tone: [3]int{40, 200, 70}, child: addDevice})
+	root.add("Устройства", devices, nil)
 	net := new(column)
 	for _, group := range []struct {
 		name, key string

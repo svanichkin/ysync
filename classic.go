@@ -90,7 +90,7 @@ func (e entry) label() string {
 	return e.name
 }
 func (e entry) rightIcon() string {
-	if e.child != nil {
+	if e.child != nil && e.name != "+" {
 		return ">"
 	}
 	return e.icon

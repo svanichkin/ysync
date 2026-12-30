@@ -265,3 +265,35 @@ func TestDaemonIcons(t *testing.T) {
 		}
 	}
 }
+
+func TestDeviceAddFooter(t *testing.T) {
+	m := classic{home: t.TempDir()}
+	if err := initHome(m.home); err != nil {
+		t.Fatal(err)
+	}
+	m.init()
+	for i, e := range m.top().items {
+		if e.name == "Устройства" {
+			m.top().pos = i
+			break
+		}
+	}
+	m.open()
+	c := m.top()
+	if c.nav != 2 || len(c.items) != 5 {
+		t.Fatal("device menu layout")
+	}
+	for i, want := range []string{"Мой адрес", "Доверенные", "+", "<", "x"} {
+		if c.items[i].name != want {
+			t.Fatal(i, c.items[i].name)
+		}
+	}
+	c.pos = c.nav
+	if c.current().rightIcon() != "" {
+		t.Fatal("unexpected arrow")
+	}
+	m.open()
+	if e := m.top().current(); e.name != "IPv6" || e.field == nil {
+		t.Fatal("missing address field")
+	}
+}
