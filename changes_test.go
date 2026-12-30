@@ -40,14 +40,14 @@ func TestFolderChanges(t *testing.T) {
 	run("status")
 	write(path, "new")
 	run("status")
-	read := func(before uint64) *changePage {
+	read := func(before *changePage) *changePage {
 		p, err := readChanges(t.Context(), home, "docs", before)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return p
 	}
-	p := read(0)
+	p := read(nil)
 	if len(p.rows) != 4 {
 		t.Fatalf("%+v", p.rows)
 	}
@@ -65,13 +65,33 @@ func TestFolderChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer lock.Close()
-	p = read(0)
+	p = read(nil)
 	if len(p.rows) != changePageSize || !p.older {
 		t.Fatal(len(p.rows), p.older)
 	}
-	prev := read(p.rows[len(p.rows)-1].seq)
+	prev := read(p)
 	if prev.older || len(prev.rows) != 4 || prev.rows[0].path != "first note" {
 		t.Fatal(prev)
+	}
+	// A page boundary inside a single second must survive log rotation.
+	log := filepath.Join(home, "ysync.out")
+	var batch strings.Builder
+	for i := 0; i < 101; i++ {
+		fmt.Fprintf(&batch, "2099/01/01 00:00:00 docs %q: INFO ready\n", fmt.Sprint(i))
+	}
+	write(log, batch.String()+"1999/01/01 00:00:00 docs \"old\": INFO ready\n")
+	first := read(nil)
+	if len(first.rows) != 100 || !first.older || first.rows[0].style != infoStyle || first.rows[99].path != `"1": INFO ready` {
+		t.Fatal("incorrect first page")
+	}
+	write(log, "")
+	second := read(first)
+	if len(second.rows) != 100 || !second.older || second.rows[0].path != `"0": INFO ready` || second.rows[1].seq != p.rows[0].seq {
+		t.Fatal("lost snapshot or file event")
+	}
+	third := read(second)
+	if len(third.rows) != 6 || third.older || third.rows[5].path != `"old": INFO ready` {
+		t.Fatal("incorrect last page")
 	}
 	journal := filepath.Join(home, "state", "journal.jsonl")
 	appendLine := func(line string) {
@@ -87,14 +107,14 @@ func TestFolderChanges(t *testing.T) {
 		}
 	}
 	appendLine("unfinished")
-	if got := read(0); got.rows[0].seq != p.rows[0].seq {
+	if got := read(nil); got.rows[0].seq != p.rows[0].seq {
 		t.Fatal("unstable snapshot")
 	}
 	if data, err := os.ReadFile(journal); err != nil || !strings.HasSuffix(string(data), "unfinished") {
 		t.Fatal("journal modified")
 	}
 	appendLine("\n")
-	if _, err := readChanges(t.Context(), home, "docs", 0); err == nil {
+	if _, err := readChanges(t.Context(), home, "docs", nil); err == nil {
 		t.Fatal("corrupted record ignored")
 	}
 }
@@ -142,7 +162,7 @@ func TestHistoryMenu(t *testing.T) {
 	m.stack = []*column{c}
 	m.open()
 	m.focusChild(tr("History"))
-	if m.top().nav != 3 || m.top().current().key != "changes" || m.top().items[1].key != "archive" || m.top().items[2].key != "folder-logs" {
+	if m.top().nav != 2 || m.top().current().key != "changes" || m.top().items[1].key != "archive" {
 		t.Fatal("missing history views")
 	}
 	p := &changePage{rows: []fileChange{{path: "abc", at: time.Now(), author: "one", peer: "two", style: receivedStyle}}, names: map[string]string{"one": "Laptop", "two": "Desktop"}}

@@ -7,7 +7,7 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 ### Added
 
 - Browse file changes per folder without pausing sync. Inspect the timestamp, path, author and sending device for each event.
-- Distinguish additions, edits, deletions, incoming updates and conflict resolutions by icon and color. Folder and daemon logs distinguish warnings, errors and informational messages.
+- Distinguish additions, edits, deletions, incoming updates and conflict resolutions by icon and color. The folder journal combines file changes and diagnostics. The journal and daemon logs distinguish warnings, errors and informational messages.
 - Open saved versions separately from the change journal. Clearing archived copies preserves the journal.
 
 ## [0.0.2] - 2026-12-30

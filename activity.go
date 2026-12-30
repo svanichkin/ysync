@@ -95,9 +95,6 @@ func parseLog(line, ext, id string) (logLine, bool) {
 func readLogs(home, id string) []logLine {
 	var lines []logLine
 	for _, ext := range []string{"out", "err"} {
-		if id != "" && ext == "out" {
-			continue
-		}
 		path := logPath(home, ext)
 		data, err := logTail(path)
 		if err != nil {
@@ -149,8 +146,18 @@ func (m *classic) showLogs(lines []logLine) {
 	}
 	c := new(column)
 	for _, l := range lines {
-		c.items = append(c.items, l.style.row(l.at, l.text, func() { m.message(tr(l.style.key) + "\n" + clean(l.text)) }))
+		c.items = append(c.items, m.logEntry(l))
 	}
 	m.navigation(c, false)
 	m.push(c)
+}
+
+func (m *classic) logEntry(l logLine) entry {
+	return l.style.row(l.at, l.text, func() {
+		title := tr(l.style.key)
+		if !l.at.IsZero() {
+			title += " · " + l.at.Local().Format("02.01.2006 15:04:05")
+		}
+		m.message(title + "\n" + clean(l.text))
+	})
 }

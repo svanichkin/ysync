@@ -153,7 +153,7 @@ func TestGroupExchange(t *testing.T) {
 	}
 	await("file in local destination", func() bool { b, _ := os.ReadFile(filepath.Join(dest, "note")); return string(b) == "hello" })
 	await("incoming note in live journal", func() bool {
-		page, e := readChanges(ctx, b, fid, 0)
+		page, e := readChanges(ctx, b, fid, nil)
 		if e != nil {
 			t.Fatal(e)
 		}

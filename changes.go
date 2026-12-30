@@ -1,9 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,20 +16,42 @@ const changePageSize = 100
 
 type fileChange struct {
 	seq                uint64
+	logRank            int
 	at                 time.Time
 	path, author, peer string
 	style              activityStyle
 }
 type changePage struct {
-	id    string
-	rows  []fileChange
-	names map[string]string
-	older bool
+	id      string
+	rows    []fileChange
+	names   map[string]string
+	older   bool
+	logs    []logLine
+	lastSeq uint64
 }
 
-// Journal sequence numbers remain ordered across clock changes. Keep at
-// most one page of matching events, without retaining file metadata.
-func readChanges(ctx context.Context, home, id string, before uint64) (*changePage, error) {
+// Break timestamp ties by file sequence or position in the log snapshot.
+func newestFirst(a, b fileChange) int {
+	if d := b.at.Compare(a.at); d != 0 {
+		return d
+	}
+	if d := cmp.Compare(b.seq, a.seq); d != 0 {
+		return d
+	}
+	return cmp.Compare(b.logRank, a.logRank)
+}
+
+// Bound memory even when the clock moved backwards during sync.
+func (p *changePage) trim() {
+	slices.SortFunc(p.rows, newestFirst)
+	if len(p.rows) > changePageSize {
+		p.older = true
+		clear(p.rows[changePageSize:])
+		p.rows = p.rows[:changePageSize]
+	}
+}
+
+func readChanges(ctx context.Context, home, id string, previous *changePage) (*changePage, error) {
 	key, err := readKey(home)
 	if err != nil {
 		return nil, err
@@ -37,8 +61,23 @@ func readChanges(ctx context.Context, home, id string, before uint64) (*changePa
 		return nil, err
 	}
 	p := &changePage{id: id, names: cfg.Names}
-	var ring [changePageSize]fileChange
-	count := 0
+	if previous == nil {
+		p.logs = readLogs(home, id)
+	} else {
+		p.logs, p.lastSeq = previous.logs, previous.lastSeq
+	}
+	add := func(row fileChange) {
+		if previous != nil && newestFirst(row, previous.rows[len(previous.rows)-1]) <= 0 {
+			return
+		}
+		p.rows = append(p.rows, row)
+		if len(p.rows) == 2*changePageSize {
+			p.trim()
+		}
+	}
+	for i, l := range p.logs {
+		add(fileChange{logRank: len(p.logs) - i, at: l.at, path: l.text, style: l.style})
+	}
 	// First sighting is evidence of an addition only with an untrimmed journal.
 	seen := make(map[string]bool)
 	first := true
@@ -54,8 +93,11 @@ func readChanges(ctx context.Context, home, id string, before uint64) (*changePa
 			complete = e.N == 1
 			first = false
 		}
-		if before != 0 && e.N >= before {
+		if previous != nil && e.N > p.lastSeq {
 			break
+		}
+		if previous == nil {
+			p.lastSeq = e.N
 		}
 		if e.Change.Collection != id {
 			continue
@@ -73,20 +115,16 @@ func readChanges(ctx context.Context, home, id string, before uint64) (*changePa
 		case e.What == y.EventTaken:
 			style = receivedStyle
 		}
-		ring[count%len(ring)] = fileChange{seq: e.N, at: time.UnixMilli(e.At), path: e.Change.Key, author: e.Change.By, peer: e.Peer, style: style}
-		count++
+		add(fileChange{seq: e.N, at: time.UnixMilli(e.At), path: e.Change.Key, author: e.Change.By, peer: e.Peer, style: style})
 	}
-	p.older = count > len(ring)
-	for i := 0; i < min(count, len(ring)); i++ {
-		p.rows = append(p.rows, ring[(count-1-i)%len(ring)])
-	}
+	p.trim()
 	return p, nil
 }
-func (m *classic) requestChanges(id string, before uint64) {
+func (m *classic) requestChanges(id string, previous *changePage) {
 	m.busy = true
 	done := m.done
 	go func() {
-		p, err := readChanges(m.ctx, m.home, id, before)
+		p, err := readChanges(m.ctx, m.home, id, previous)
 		done <- menuResult{args: []string{"changes"}, changes: p, err: err}
 	}()
 }
@@ -103,6 +141,10 @@ func (m *classic) showChanges(p *changePage) {
 	}
 	c := new(column)
 	for _, v := range p.rows {
+		if v.logRank > 0 {
+			c.items = append(c.items, m.logEntry(logLine{at: v.at, text: v.path, style: v.style}))
+			continue
+		}
 		stamp := v.at.Local().Format("02.01.2006 15:04:05")
 		path := clean(v.path)
 		c.items = append(c.items, v.style.row(v.at, path, func() {
@@ -115,7 +157,7 @@ func (m *classic) showChanges(p *changePage) {
 	}
 	if p.older {
 		c.apart = len(c.items)
-		c.items = append(c.items, entry{name: tr("Older"), icon: ">", run: func() { m.requestChanges(p.id, p.rows[len(p.rows)-1].seq) }})
+		c.items = append(c.items, entry{name: tr("Older"), icon: ">", run: func() { m.requestChanges(p.id, p) }})
 	}
 	m.navigation(c, false)
 	m.push(c)
