@@ -71,10 +71,10 @@ func (m *classic) init() {
 	m.daemonItems(d, on)
 	m.sub(settings, "Демон", d)
 	settings.items[len(settings.items)-1].key = "daemon"
-	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
 	peers := entry{key: "peers"}
 	peers.showConnection(snapshot)
 	settings.items = append(settings.items, peers)
+	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
 	m.sub(root, "Настройки", settings)
 	if len(cfg.Shares) > 0 {
 		m.command(root, "Конфликты", "conflicts")

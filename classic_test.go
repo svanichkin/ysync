@@ -431,7 +431,7 @@ func TestSettingsWithoutProfile(t *testing.T) {
 	m.init()
 	m.focusChild("Настройки")
 	c := m.top()
-	if c.nav != 3 || c.items[0].key != "daemon" || c.items[1].name != "Конфликты" || c.items[2].key != "peers" {
+	if c.nav != 3 || c.items[0].key != "daemon" || c.items[2].name != "Конфликты" || c.items[1].key != "peers" {
 		t.Fatal(c.items)
 	}
 	m.message("Первая\n\n  \nВторая")
