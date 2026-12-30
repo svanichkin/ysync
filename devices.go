@@ -276,7 +276,7 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 	}
 	add := new(column)
 	var raw string
-	add.items = append(add.items, entry{name: "Адрес", field: &raw, valid: func(s string) bool { return s != "" }, run: func() {
+	add.items = append(add.items, entry{name: "Адрес", field: &raw, valid: required, run: func() {
 		if m.checkFields(add) {
 			m.execute([]string{"device", "add", strings.TrimSpace(raw)})
 		}

@@ -143,7 +143,10 @@ func (b *folderBrowser) selectEntry(e *entry) {
 func (b *folderBrowser) input() {
 	c := new(column)
 	var path string
-	c.items = append(c.items, entry{name: "Путь", key: "path", field: &path, run: func() {
+	c.items = append(c.items, entry{name: "Путь", key: "path", field: &path, valid: required, run: func() {
+		if !b.m.checkFields(c) {
+			return
+		}
 		selected, err := inputPath(path)
 		if err != nil {
 			b.m.message(err.Error())
@@ -153,6 +156,10 @@ func (b *folderBrowser) input() {
 		b.finish()
 	}})
 	b.m.navigation(c, false)
-	c.items[c.nav+1].run = b.close
+	c.items[c.nav+1].run = func() {
+		if b.m.tryBack() {
+			b.close()
+		}
+	}
 	b.m.push(c)
 }

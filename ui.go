@@ -68,14 +68,23 @@ func (c *column) leaveField() {
 const blinkEvery = 90 * time.Millisecond
 const blinkTime = 8 * blinkEvery
 
-func (m *classic) checkFields(c *column) bool {
+func required(value string) bool { return value != "" }
+
+func (c *column) invalidField() *entry {
 	for i := range c.items {
 		e := &c.items[i]
 		if e.valid != nil && !e.valid(strings.TrimSpace(*e.field)) {
-			m.blinking = e
-			m.blinkAt = time.Now()
-			return false
+			return e
 		}
+	}
+	return nil
+}
+
+func (m *classic) checkFields(c *column) bool {
+	if e := c.invalidField(); e != nil {
+		m.blinking = e
+		m.blinkAt = time.Now()
+		return false
 	}
 	return true
 }
@@ -116,6 +125,11 @@ func (m *classic) push(c *column) {
 func (m *classic) open() {
 	c := m.top()
 	e := &c.items[c.pos]
+	// Leaving an incomplete draft discards no saved item.
+	if e.key == "del" && c.discard != nil && c.invalidField() != nil {
+		m.back()
+		return
+	}
 	if e.confirm != "" && m.armed != e {
 		m.armed = e
 		return

@@ -553,7 +553,7 @@ func TestClassicUniformBackground(t *testing.T) {
 }
 
 func TestUnfilledGroupExit(t *testing.T) {
-	for _, action := range []string{"Esc", "<", "x", "mouse"} {
+	for _, action := range []string{"Esc", "<", "x", "mouse", "−"} {
 		t.Run(action, func(t *testing.T) {
 			m := classic{home: t.TempDir()}
 			list := m.syncMenu(config{}, "peer")
@@ -579,7 +579,7 @@ func TestUnfilledGroupExit(t *testing.T) {
 				}
 			}
 			exit()
-			if m.top() != form || m.blinking != &form.items[0] || m.notice != "" {
+			if m.top() != form || m.blinking != &form.items[0] || m.notice != "" || m.armed != nil {
 				t.Fatal("expected inline warning")
 			}
 			exit()
@@ -651,5 +651,36 @@ func TestRemovalConfirmationDisplay(t *testing.T) {
 	m.move(-1)
 	if got := row(); got != initial {
 		t.Fatal(got)
+	}
+}
+
+func TestRequiredPathAndRuleBlink(t *testing.T) {
+	root := &column{items: []entry{{name: "+"}}}
+	m := classic{stack: []*column{root}}
+	m.startBrowser(t.TempDir(), func(string) { t.Fatal("empty path submitted") })
+	m.top().browser.input()
+	input := m.top()
+	m.open()
+	if m.top() != input || m.blinking != &input.items[0] || m.notice != "" {
+		t.Fatal("missing path warning")
+	}
+	input.pos = input.nav + 1
+	m.open()
+	if m.top() != input {
+		t.Fatal("first close discarded path")
+	}
+	m.open()
+	if m.top() != root {
+		t.Fatal("second close did not cancel picker")
+	}
+	rules := m.rulesMenu("@", nil, nil, nil)
+	m.push(rules)
+	rules.pos = rules.nav
+	m.open()
+	form := m.top()
+	m.move(1)
+	m.open()
+	if m.top() != form || m.blinking != &form.items[0] || m.notice != "" || m.busy {
+		t.Fatal("missing rule warning")
 	}
 }

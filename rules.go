@@ -81,12 +81,16 @@ func (m *classic) rulesMenu(scope string, general, local folder.Rules, perFolder
 			value = "reset"
 		}
 		if pattern != nil {
-			choices.items = append(choices.items, entry{name: "*.md", field: pattern})
+			choices.items = append(choices.items, entry{name: "*.md", field: pattern, valid: required})
 		}
 		option := func(action, label string) {
 			choices.add(label, nil, func() {
 				selector := key
 				if pattern != nil {
+					if !m.checkFields(choices) {
+						choices.pos = 0
+						return
+					}
 					selector = strings.ToLower(strings.TrimSpace(*pattern))
 					if !strings.HasPrefix(selector, "*.") {
 						selector = "*." + strings.TrimPrefix(selector, ".")
