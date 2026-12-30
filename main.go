@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"golang.org/x/term"
 	"log"
 	"maps"
 	"os"
@@ -23,6 +24,12 @@ import (
 
 const help = `ysync [-home DIR] COMMAND
 
+  (no arguments)                  interactive settings in a terminal
+  -d                              start a detached daemon
+  --daemon                        run under a supervisor and log beside ysync
+  daemon start|stop|restart|status
+  finder enable|disable|status    Finder badges on macOS
+  autostart enable|disable|status  manage login startup for the current user
   init                            generate a device identity and config
   address                         print this device's Yggdrasil address
   device add|remove ADDRESS       trust or forget a sync device
@@ -43,7 +50,7 @@ const help = `ysync [-home DIR] COMMAND
   history                         list recorded changes
   verify                          verify stored data and journal
 
-Use YSYNC_HOME or -home for a separate identity. Stop start before changing
+Use YSYNC_HOME or -home for a separate identity. Stop the daemon before changing
 settings or opening the database in another process. See README.md.`
 
 func main() {
@@ -57,17 +64,43 @@ func main() {
 		home = filepath.Join(dir, "ysync")
 	}
 	flag.StringVar(&home, "home", home, "state directory")
+	detached := flag.Bool("d", false, "start a detached daemon")
+	background := flag.Bool("daemon", false, "run synchronization service")
 	flag.Usage = func() { fmt.Println(help) }
 	flag.Parse()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if err := execute(ctx, home, flag.Args()); err != nil {
+	var err error
+	home, err = filepath.Abs(home)
+	if err != nil {
+		log.Fatal(err)
+	}
+	switch {
+	case *detached:
+		if *background || flag.NArg() != 0 {
+			log.Fatal("-d takes no commands")
+		}
+		err = execute(ctx, home, []string{"daemon", "start"})
+	case *background:
+		if flag.NArg() != 0 {
+			log.Fatal("--daemon takes no commands")
+		}
+		err = daemon(ctx, home)
+	case flag.NArg() == 0 && term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())):
+		err = interfaceUI(ctx, home)
+	default:
+		err = execute(ctx, home, flag.Args())
+	}
+	if err != nil {
 		log.Print(err)
 		os.Exit(1)
 	}
 }
 
-func execute(ctx context.Context, home string, args []string) (err error) {
+func execute(ctx context.Context, home string, args []string) error {
+	return command(ctx, home, args, nil)
+}
+func command(ctx context.Context, home string, args []string, ready func() error) (err error) {
 	if len(args) == 0 || args[0] == "help" {
 		fmt.Println(help)
 		return nil
@@ -78,6 +111,32 @@ func execute(ctx context.Context, home string, args []string) (err error) {
 	}
 	if cmd == "init" && len(a) == 0 {
 		return initHome(home)
+	}
+	if cmd == "daemon" && len(a) == 1 {
+		state, e := control(home, a[0])
+		if e == nil {
+			fmt.Println(state)
+		}
+		return e
+	}
+	if cmd == "finder" && len(a) == 1 {
+		enabled, e := finderSetting(home, a[0])
+		if e == nil {
+			fmt.Printf("finder=%t\n", enabled)
+		}
+		return e
+	}
+	if cmd == "autostart" && len(a) == 1 {
+		if a[0] == "enable" {
+			if _, e := readKey(home); e != nil {
+				return e
+			}
+		}
+		enabled, e := autostart(home, a[0])
+		if e == nil {
+			fmt.Printf("autostart=%t\n", enabled)
+		}
+		return e
 	}
 	home, err = canonical(home)
 	if err != nil {
@@ -202,7 +261,15 @@ func execute(ctx context.Context, home string, args []string) (err error) {
 	}
 	switch cmd {
 	case "start":
-		log.Printf("ysync %s, %d folders, %d devices", addr, len(fs), len(n.Devices()))
+		if ready != nil {
+			if e := ready(); e != nil {
+				return e
+			}
+		} else {
+			log.Printf("ysync %s, %d folders, %d devices", addr, len(fs), len(n.Devices()))
+		}
+		stop := startBadges(ctx, home, c, n, fs)
+		defer stop()
 		return serve(ctx, n, fs)
 	case "sync":
 		if len(n.Devices()) == 0 {

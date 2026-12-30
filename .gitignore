@@ -3,3 +3,5 @@
 /bin/
 *.test
 .DS_Store
+/ysync.out
+/ysync.err
