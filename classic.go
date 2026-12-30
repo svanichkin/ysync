@@ -79,7 +79,10 @@ func (e entry) label() string {
 		return e.mark + " " + e.name
 	}
 	if e.field != nil {
-		return e.name + "  " + *e.field
+		if *e.field == "" {
+			return e.name
+		}
+		return *e.field
 	}
 	return e.name
 }
@@ -173,6 +176,9 @@ func (m *classic) draw(s tcell.Screen) {
 			if i == level {
 				fg = normal
 			}
+			if e.field != nil && *e.field == "" && i == level {
+				fg = [3]int{128, 128, 128}
+			}
 			if j == c.pos {
 				bg = color
 				fg = normal
@@ -190,7 +196,11 @@ func (m *classic) draw(s tcell.Screen) {
 			label := e.label()
 			editing := j == c.pos && i == level && e.field != nil
 			if editing {
-				label += "▏"
+				if *e.field == "" {
+					label = "▏" + e.name
+				} else {
+					label = *e.field + "▏"
+				}
 			}
 			if uniseg.StringWidth(label) > width {
 				if editing {

@@ -14,6 +14,9 @@ func TestClassicNavigation(t *testing.T) {
 	}
 	defer s.Fini()
 	m := classic{home: t.TempDir()}
+	if err := initHome(m.home); err != nil {
+		t.Fatal(err)
+	}
 	m.init()
 	key := func(k tcell.Key) { m.key(tcell.NewEventKey(k, 0, 0)) }
 	s.SetSize(96, 24)
@@ -68,6 +71,9 @@ func TestClassicNavigation(t *testing.T) {
 
 func TestClassicMarksAndClose(t *testing.T) {
 	m := classic{home: t.TempDir()}
+	if err := initHome(m.home); err != nil {
+		t.Fatal(err)
+	}
 	m.init()
 	m.refresh()
 	root := m.top()
@@ -114,7 +120,56 @@ func TestClassicMarksAndClose(t *testing.T) {
 	m.push(c)
 	c.pos = c.nav + 1
 	m.open()
+	if m.quit || m.top() != root {
+		t.Fatal("submenu x must return to root")
+	}
+	root.pos = root.nav
+	m.open()
 	if !m.quit {
 		t.Fatal("close")
+	}
+}
+
+func TestFolderBrowserAndConflictChoices(t *testing.T) {
+	m := classic{home: t.TempDir()}
+	m.init()
+	if m.top().nav != 1 || m.top().current().name != "Создать профиль" {
+		t.Fatal("first launch")
+	}
+	base := t.TempDir()
+	child := makeInputDir(t, base, "Моя папка")
+	makeInputDir(t, base, ".hidden")
+	value := base
+	m.directory(base, &value, 1)
+	c := m.top()
+	for i, e := range c.items {
+		if strings.HasPrefix(e.name, ".hidden") {
+			t.Fatal("hidden folder listed")
+		}
+		if strings.HasPrefix(e.name, "Моя папка") {
+			c.pos = i
+		}
+	}
+	m.open()
+	if len(m.stack) != 3 || value != base {
+		t.Fatal("navigation changed selection")
+	}
+	m.top().pos = m.top().nav + 1
+	m.open()
+	if len(m.stack) != 1 || value != base {
+		t.Fatal("cancel")
+	}
+	m.directory(child, &value, 1)
+	m.open()
+	if value != child || len(m.stack) != 1 || m.busy {
+		t.Fatal("choose")
+	}
+	m.finish(menuResult{args: []string{"conflicts"}, text: `vault abc "docs/My File" earlier="old file"`})
+	if m.top().current().name != "vault/docs/My File" {
+		t.Fatal(m.top().current().name)
+	}
+	m.open()
+	if m.top().nav != 4 || m.top().items[1].name != "Сохранить обе" {
+		t.Fatal("choices")
 	}
 }

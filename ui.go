@@ -4,45 +4,12 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
 )
-
-// Commands and the terminal use the same CLI validation and profile locking.
-type menuAction struct {
-	title, cmd string
-	fields     []string
-}
-
-var actions = []menuAction{
-	{"Обзор", "", nil},
-	{"Создать профиль", "init", nil},
-	{"Запустить", "daemon start", nil},
-	{"Остановить", "daemon stop", nil},
-	{"Перезапустить", "daemon restart", nil},
-	{"Автозапуск", "autostart", nil},
-	{"Значки Finder", "finder", nil},
-	{"Добавить папку", "share", []string{"Имя", "Каталог", "Ветка"}},
-	{"Подписка", "only", []string{"Имя", "Ветка"}},
-	{"Включить путь", "include", []string{"Имя", "Путь"}},
-	{"Исключить путь", "exclude", []string{"Имя", "Путь"}},
-	{"Политика конфликта", "policy", []string{"Имя", "Режим"}},
-	{"Устройства", "device list", nil},
-	{"Доверять устройству", "device add", []string{"IPv6"}},
-	{"Забыть устройство", "device remove", []string{"IPv6"}},
-	{"Подключиться", "peer add", []string{"URI"}},
-	{"Убрать соседа", "peer remove", []string{"URI"}},
-	{"Слушать адрес", "listen add", []string{"URI"}},
-	{"Убрать слушатель", "listen remove", []string{"URI"}},
-	{"Состояние папок", "status", nil},
-	{"Конфликты", "conflicts", nil},
-	{"Разрешить конфликт", "resolve", []string{"Имя", "ID", "Ответ"}},
-	{"Журналы", "logs", nil},
-}
 
 func overview(home string) string {
 	var b strings.Builder
@@ -99,7 +66,7 @@ type classic struct {
 	shift      int
 	at         time.Time
 	busy, quit bool
-	done       chan string
+	done       chan menuResult
 	ctx        context.Context
 	cols       int
 }
@@ -129,7 +96,15 @@ func (m *classic) open() {
 	case e.run != nil:
 		e.run()
 	case e.field != nil:
-		m.move(1)
+		if e.key == "directory" {
+			if *e.field == "" {
+				m.browse(e.field)
+			} else {
+				m.move(1)
+			}
+		} else {
+			m.move(1)
+		}
 	}
 }
 func (m *classic) move(d int) {
@@ -146,94 +121,6 @@ func (m *classic) message(msg string) {
 	m.navigation(c, false)
 	m.push(c)
 }
-func (m *classic) execute(args []string) {
-	m.busy = true
-	go func() { m.done <- runMenu(m.ctx, m.home, args) }()
-}
-func (m *classic) action(a menuAction) entry {
-	e := entry{name: a.title, key: a.cmd}
-	args := strings.Fields(a.cmd)
-	if a.cmd == "" {
-		e.run = func() { m.message(overview(m.home)) }
-		return e
-	}
-	if len(a.fields) == 0 && a.cmd != "finder" && a.cmd != "autostart" {
-		e.run = func() { m.execute(args) }
-		return e
-	}
-	c := new(column)
-	e.child = c
-	if len(a.fields) == 0 {
-		for _, op := range []string{"enable", "disable"} {
-			name := "Включить"
-			if op == "disable" {
-				name = "Выключить"
-			}
-			c.add(name, nil, func() { m.execute([]string{a.cmd, op}) })
-		}
-	} else {
-		values := make([]string, len(a.fields))
-		for i, name := range a.fields {
-			c.items = append(c.items, entry{name: name, field: &values[i]})
-		}
-		c.add("Применить", nil, func() {
-			cmd := slices.Clone(args)
-			for i, v := range values {
-				if v == "" && a.fields[i] == "Ветка" {
-					continue
-				}
-				if strings.TrimSpace(v) == "" {
-					c.pos = i
-					return
-				}
-				cmd = append(cmd, v)
-			}
-			m.execute(cmd)
-		})
-	}
-	m.navigation(c, false)
-	return e
-}
-func (m *classic) init() {
-	root := new(column)
-	m.stack = []*column{root}
-	m.done = make(chan string, 1)
-	groups := map[string]*column{}
-	for _, a := range actions {
-		if a.cmd == "finder" && runtime.GOOS != "darwin" {
-			continue
-		}
-		group := ""
-		switch strings.Split(a.cmd, " ")[0] {
-		case "", "init":
-			group = "Профиль"
-		case "daemon", "autostart", "logs":
-			group = "Демон"
-		case "share", "only", "include", "exclude", "status", "finder":
-			group = "Папки"
-		case "peer", "device", "listen":
-			group = "Устройства"
-		case "policy", "resolve", "conflicts":
-			group = "Конфликты"
-		}
-		c := root
-		if group != "" {
-			if groups[group] == nil {
-				groups[group] = new(column)
-				root.add(group, groups[group], nil)
-				if group == "Демон" {
-					root.items[len(root.items)-1].key = "daemon"
-				}
-			}
-			c = groups[group]
-		}
-		c.items = append(c.items, m.action(a))
-	}
-	m.navigation(root, true)
-	for _, c := range groups {
-		m.navigation(c, false)
-	}
-}
 func (m *classic) key(k *tcell.EventKey) {
 	f := m.top().current().field
 	switch k.Key() {
@@ -248,6 +135,8 @@ func (m *classic) key(k *tcell.EventKey) {
 	case tcell.KeyRight:
 		if f == nil {
 			m.open()
+		} else if m.top().current().key == "directory" {
+			m.browse(f)
 		}
 	case tcell.KeyEnter:
 		m.open()
@@ -262,6 +151,15 @@ func (m *classic) key(k *tcell.EventKey) {
 			*f += string(k.Rune())
 		} else if k.Rune() == 'q' || k.Rune() == 'Q' {
 			m.quit = true
+		} else {
+			c := m.top()
+			for j := 1; j <= len(c.items); j++ {
+				i := (c.pos + j) % len(c.items)
+				if strings.HasPrefix(strings.ToLower(c.items[i].name), strings.ToLower(string(k.Rune()))) {
+					c.pos = i
+					break
+				}
+			}
 		}
 	}
 }
@@ -296,8 +194,7 @@ func interfaceUI(ctx context.Context, home string) error {
 			return ctx.Err()
 		case msg := <-m.done:
 			m.busy = false
-			m.refresh()
-			m.message(msg)
+			m.finish(msg)
 		case <-refresh.C:
 			m.refresh()
 		case <-tick.C:
@@ -335,7 +232,15 @@ func (m *classic) navigation(c *column, root bool) {
 	if !root {
 		c.add("<", nil, m.back)
 	}
-	c.add("x", nil, func() { m.quit = true })
+	c.add("x", nil, func() {
+		if root {
+			m.quit = true
+			return
+		}
+		for len(m.stack) > 1 {
+			m.back()
+		}
+	})
 	c.items[len(c.items)-1].tone = [3]int{245, 140, 30}
 }
 func (c *column) slot(i int) int {
@@ -368,7 +273,12 @@ func (m *classic) refresh() {
 			e := &c.items[i]
 			switch e.key {
 			case "daemon":
-				e.indicator(running(m.home))
+				on, err := running(m.home)
+				e.indicator(on, err)
+				if err == nil && on != (e.child.items[0].name == "Остановить") {
+					m.daemonItems(e.child, on)
+					m.navigation(e.child, false)
+				}
 			case "autostart":
 				e.indicator(autostart(m.home, "status"))
 			case "finder":

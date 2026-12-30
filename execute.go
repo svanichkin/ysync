@@ -2,13 +2,13 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 )
 
 // runMenu executes a menu command and returns the text to display.
-func runMenu(ctx context.Context, home string, args []string) string {
+func runMenu(ctx context.Context, home string, args []string) menuResult {
 	var msg string
 	var err error
 	switch args[0] {
@@ -34,15 +34,19 @@ func runMenu(ctx context.Context, home string, args []string) string {
 		exe, e := os.Executable()
 		err = e
 		if e == nil {
-			b, e := exec.CommandContext(ctx, exe, append([]string{"-home", home}, args...)...).CombinedOutput()
+			b, e := exec.CommandContext(ctx, exe, append([]string{"-home", home}, args...)...).Output()
 			msg = string(b)
 			err = e
 		}
 	}
-	if err != nil {
-		msg = fmt.Sprintf("Ошибка · %v\n%s", err, msg)
-	} else if msg == "" {
-		msg = "Готово\n\n" + overview(home)
+	if e, ok := err.(*exec.ExitError); ok && len(e.Stderr) > 0 {
+		msg = string(e.Stderr)
 	}
-	return msg
+	return menuResult{args, strings.TrimSpace(msg), err}
+}
+
+type menuResult struct {
+	args []string
+	text string
+	err  error
 }
