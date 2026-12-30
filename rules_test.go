@@ -141,7 +141,7 @@ func TestConflictMenuFooter(t *testing.T) {
 	if err := execute(m.ctx, m.home, []string{"share", "notes", dir}); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range [][]string{{"Настройки", "Конфликты"}, {"Синхронизировать", filepath.Base(dir), "Конфликты", "Свои правила"}} {
+	for _, path := range [][]string{{"Настройки", "Конфликты"}, {"Настройки", "Профиль", "Папки", filepath.Base(dir), "Конфликты", "Свои правила"}} {
 		m.init()
 		for _, label := range path {
 			c := m.top()

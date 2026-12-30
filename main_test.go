@@ -130,6 +130,14 @@ func TestLoopback(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	keyB, err := readKey(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(a, "device", "exclude", address(keyB), "private", "skip")
+	if err := os.WriteFile(filepath.Join(privateA, "skip"), []byte("local"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	ln, e := net.Listen("tcp", "127.0.0.1:0")
 	if e != nil {
 		t.Fatal(e)
@@ -185,7 +193,7 @@ func TestLoopback(t *testing.T) {
 		t.Fatalf("filter: %v", err)
 	}
 	await(filepath.Join(privateB, "secret"), "ab")
-	for _, p := range []string{filepath.Join(privateC, "secret"), filepath.Join(privateA, "other"), filepath.Join(privateB, "other")} {
+	for _, p := range []string{filepath.Join(privateB, "skip"), filepath.Join(privateC, "secret"), filepath.Join(privateA, "other"), filepath.Join(privateB, "other")} {
 		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("unexpected exchange %s: %v", p, err)
 		}

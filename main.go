@@ -32,7 +32,9 @@ const help = `ysync [-home DIR] COMMAND
   autostart enable|disable|status  manage login startup for the current user
   init                            generate a device identity and config
   address                         print this device's Yggdrasil address
-  device add|remove ADDRESS       link or forget a sync device
+  device add ADDRESS [NAME]       link a device
+  device remove ADDRESS           unlink a device
+  device exclude|unexclude ADDRESS NAME PATH
   device share ADDRESS NAME DIR    add a new folder for just this peer
   device allow|deny ADDRESS NAME   enable or disable a folder for a device
   device list                     list linked devices
@@ -205,7 +207,7 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 			}
 		}
 	}
-	cfg := y.Config{Shared: c.shared(), Key: key, Address: addr, Dir: filepath.Join(home, "state"), OnError: func(name, k string, e error) { log.Printf("%s %q: %v", name, k, e) }}
+	cfg := y.Config{Exclude: c.filters(), Shared: c.shared(), Key: key, Address: addr, Dir: filepath.Join(home, "state"), OnError: func(name, k string, e error) { log.Printf("%s %q: %v", name, k, e) }}
 	if cmd == "start" || cmd == "sync" {
 		if len(a) != 0 {
 			return usage(cmd)

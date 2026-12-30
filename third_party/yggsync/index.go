@@ -49,6 +49,7 @@ type cursor struct {
 
 // line is one line of the index's file: one of its fields.
 type line struct {
+	Filter string  `json:"filter,omitempty"`
 	Epoch  string  `json:"epoch,omitempty"`
 	Seq    uint64  `json:"seq,omitempty"`    // with Epoch: those up to it were given out
 	Writer string  `json:"writer,omitempty"` // with Epoch
@@ -90,6 +91,7 @@ type place struct {
 // by the next scan. A line damaged cuts the file there, and the index gets a
 // new epoch: the peers read it from its start.
 type index struct {
+	filters map[string]string
 	path    string
 	self    string // this device
 	f       *os.File
@@ -126,7 +128,7 @@ type index struct {
 
 // parseIndex is the index in a file's data; not whole: up to where it is.
 func parseIndex(data []byte, path, self string) (x *index, whole bool) {
-	x = &index{unread: map[string]bool{}, path: path, self: self, entries: map[string]*entry{}, cursors: map[string]cursor{}, seen: map[string]Seen{}, lacks: map[string]string{}, first: map[string]string{}}
+	x = &index{filters: map[string]string{}, unread: map[string]bool{}, path: path, self: self, entries: map[string]*entry{}, cursors: map[string]cursor{}, seen: map[string]Seen{}, lacks: map[string]string{}, first: map[string]string{}}
 	whole = true
 	for r := bufio.NewReader(bytes.NewReader(data)); ; {
 		b, err := r.ReadBytes('\n')
@@ -151,6 +153,7 @@ func parseIndex(data []byte, path, self string) (x *index, whole bool) {
 			}
 		case l.Cursor != nil:
 			x.cursors[l.Peer] = *l.Cursor
+			x.filters[l.Peer] = l.Filter
 		case l.Seen != nil:
 			x.seen[l.Peer] = *l.Seen
 		case l.Unread != "":
@@ -275,7 +278,7 @@ func (x *index) rewrite() error {
 	}
 	for _, p := range slices.Sorted(maps.Keys(x.cursors)) {
 		c := x.cursors[p]
-		put(line{Peer: p, Cursor: &c})
+		put(line{Peer: p, Cursor: &c, Filter: x.filters[p]})
 	}
 	for _, p := range slices.Sorted(maps.Keys(x.seen)) {
 		s := x.seen[p]
@@ -458,16 +461,17 @@ func (x *index) read(key string) {
 func (x *index) readAnew() {
 	x.anew++
 	for p := range x.cursors {
-		x.setCursor(p, cursor{})
+		x.setCursor(p, cursor{}, "")
 	}
 }
 
-func (x *index) setCursor(peer string, c cursor) {
-	if x.cursors[peer] == c {
+func (x *index) setCursor(peer string, c cursor, filter string) {
+	if x.cursors[peer] == c && x.filters[peer] == filter {
 		return
 	}
 	x.cursors[peer] = c
-	x.add(line{Peer: peer, Cursor: &c})
+	x.filters[peer] = filter
+	x.add(line{Peer: peer, Cursor: &c, Filter: filter})
 }
 
 func (x *index) current(p place) bool {

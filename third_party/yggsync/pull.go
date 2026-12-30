@@ -30,7 +30,11 @@ var errAgain = errors.New("yggsync: the peer is changing")
 
 func (s *Session) pull(ctx context.Context, c *collection) error {
 	c.mu.Lock()
+	f := s.node.filters[c.name][s.peer]
 	at := c.idx.cursors[s.peer]
+	if c.idx.filters[s.peer] != f.tag {
+		at = cursor{}
+	}
 	before, anew := c.idx.seq, c.idx.anew
 	c.unlock()
 	var failures []error
@@ -52,6 +56,7 @@ func (s *Session) pull(ctx context.Context, c *collection) error {
 			pageErr = errors.New("yggsync: the peer's index has no right name")
 			break
 		}
+		p.Records = f.keep(p.Records)
 		if pageErr = s.node.learnAll(s.peer, p.Keys, c.name, p.Records, p.Seen); pageErr != nil {
 			break
 		}
@@ -65,7 +70,7 @@ func (s *Session) pull(ctx context.Context, c *collection) error {
 			if c.idx.anew != anew { // from the start again (readAnew)
 				again = true
 			} else if err == nil {
-				c.idx.setCursor(s.peer, at)
+				c.idx.setCursor(s.peer, at, f.tag)
 				err = c.idx.flush()
 			}
 			c.unlock()
@@ -81,7 +86,12 @@ func (s *Session) pull(ctx context.Context, c *collection) error {
 			s.node.hearLocked(c, p.Seen)
 			var err error
 			if len(failures) == 0 && !again && c.idx.anew == anew { // all of it is here
-				err = s.node.sawLocked(c, s.peer, at, p.Seen)
+				// Partial views cannot acknowledge the complete remote index.
+				if f.tag != "" {
+					err = s.node.sawLocked(c, s.peer, cursor{}, nil)
+				} else {
+					err = s.node.sawLocked(c, s.peer, at, p.Seen)
+				}
 			}
 			tell := seenMsg{Collection: c.name, Seen: c.seenLocked()}
 			tell.Keys = s.node.keysOf(signers(nil, tell.Seen))
@@ -89,7 +99,7 @@ func (s *Session) pull(ctx context.Context, c *collection) error {
 			c.unlock()
 			if err != nil {
 				failures = append(failures, err)
-			} else {
+			} else if f.tag == "" {
 				pageErr = s.rpc.notify("seen", tell)
 			}
 		}

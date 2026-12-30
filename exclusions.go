@@ -4,24 +4,37 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
-func (m *classic) exclusionMenu(parent *column, name string, s share) {
+func (m *classic) exclusionMenu(parent *column, name string, s share, peer string) {
 	c := new(column)
-	for _, p := range s.Exclude {
+	paths := s.Exclude
+	if peer != "" {
+		paths = s.PeerExclude[peer]
+		s.Exclude = append(slices.Clone(s.Exclude), paths...)
+	}
+	change := func(action, p string) {
+		args := []string{action, name, p}
+		if peer != "" {
+			args = []string{"device", action, peer, name, p, s.Path}
+		}
+		m.execute(args)
+	}
+	for _, p := range paths {
 		detail := new(column)
-		m.navigation(detail, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() { m.execute([]string{"unexclude", name, p}) }})
+		m.navigation(detail, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() { change("unexclude", p) }})
 		c.add(clean(p), detail, nil)
 		c.items[len(c.items)-1].key = "exclude:" + p
 	}
 	m.navigation(c, false, entry{name: "+", key: "add-exclusion", tone: [3]int{40, 200, 70}, run: func() {
-		m.pickExclusion(name, s, ".")
+		m.pickExclusion(s, ".", change)
 	}})
 	parent.add(filepath.Base(s.Path), c, nil)
 	parent.items[len(parent.items)-1].key = "share:" + name
 }
 
-func (m *classic) pickExclusion(name string, s share, dir string) {
+func (m *classic) pickExclusion(s share, dir string, change func(string, string)) {
 	root, err := os.OpenRoot(s.Path)
 	if err != nil {
 		m.message(err.Error())
@@ -43,14 +56,14 @@ func (m *classic) pickExclusion(name string, s share, dir string) {
 			continue
 		}
 		if f.IsDir() {
-			c.items = append(c.items, entry{name: clean(f.Name()), icon: ">", run: func() { m.pickExclusion(name, s, p) }})
+			c.items = append(c.items, entry{name: clean(f.Name()), icon: ">", run: func() { m.pickExclusion(s, p, change) }})
 		} else if f.Type().IsRegular() {
-			m.command(c, clean(f.Name()), "exclude", name, p)
+			c.add(clean(f.Name()), nil, func() { change("exclude", p) })
 		}
 	}
 	var actions []entry
 	if dir != "." && !s.skip(dir, false) {
-		actions = append(actions, entry{name: "✓", tone: [3]int{40, 200, 70}, run: func() { m.execute([]string{"exclude", name, dir}) }})
+		actions = append(actions, entry{name: "✓", tone: [3]int{40, 200, 70}, run: func() { change("exclude", dir) }})
 	}
 	m.navigation(c, false, actions...)
 	m.push(c)

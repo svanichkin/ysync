@@ -20,18 +20,20 @@ import (
 )
 
 type config struct {
-	Rules  folder.Rules     `json:"conflictRules,omitempty"`
-	Shares map[string]share `json:"folders"`
-	Peers  []string         `json:"peers,omitempty"`
-	Listen []string         `json:"listen,omitempty"`
+	Names  map[string]string `json:"deviceNames,omitempty"`
+	Rules  folder.Rules      `json:"conflictRules,omitempty"`
+	Shares map[string]share  `json:"folders"`
+	Peers  []string          `json:"peers,omitempty"`
+	Listen []string          `json:"listen,omitempty"`
 }
 type share struct {
-	Devices []string     `json:"devices,omitempty"`
-	Rules   folder.Rules `json:"conflictRules,omitempty"`
-	Path    string       `json:"path"`
-	Include []string     `json:"include,omitempty"`
-	Exclude []string     `json:"exclude,omitempty"`
-	Policy  string       `json:"conflict"`
+	PeerExclude map[string][]string `json:"peerExclude,omitempty"`
+	Devices     []string            `json:"devices,omitempty"`
+	Rules       folder.Rules        `json:"conflictRules,omitempty"`
+	Path        string              `json:"path"`
+	Include     []string            `json:"include,omitempty"`
+	Exclude     []string            `json:"exclude,omitempty"`
+	Policy      string              `json:"conflict"`
 }
 
 var validName = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
@@ -86,6 +88,13 @@ func (c config) validate(home string) error {
 	}
 	roots := []string{home}
 	for name, s := range c.Shares {
+		for _, paths := range s.PeerExclude {
+			for _, p := range paths {
+				if normalized, err := rulePath(p); err != nil || normalized != p {
+					return fmt.Errorf("invalid exclusion %q", p)
+				}
+			}
+		}
 		if err := s.Rules.Validate(); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}

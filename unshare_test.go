@@ -72,7 +72,7 @@ func TestUnshareFromFolderFooter(t *testing.T) {
 	case <-time.After(4 * time.Second):
 		t.Fatal("missing unshare")
 	}
-	if len(m.stack) != 2 || m.top().current().name != "+" {
+	if len(m.stack) != 4 || m.top().current().name != "+" {
 		t.Fatal("expected empty list")
 	}
 	cfg, err := load(home)

@@ -296,7 +296,7 @@ func (s *Session) answer(ctx context.Context, method string, params json.RawMess
 		if c == nil {
 			return nil, &rpcError{codeFailed, "no such collection"}
 		}
-		return s.node.page(c, a)
+		return s.node.filteredPage(c, a, s.node.filters[c.name][s.peer])
 	case "pull": // answered when all we have not got yet is here
 		if err := s.Pull(ctx); err != nil {
 			return nil, &rpcError{codeFailed, "could not take all"}
@@ -330,29 +330,40 @@ func (s *Session) answer(ctx context.Context, method string, params json.RawMess
 		if c == nil {
 			return nil, &rpcError{codeFailed, "no such collection"}
 		}
+		if s.node.filters[c.name][s.peer].skips(a.Key) {
+			return nil, errGone
+		}
 		return c.piece(a)
 	}
 	return nil, &rpcError{-32601, "no such method"}
 }
 
 func (n *Node) page(c *collection, a indexAsk) (*indexPage, error) {
+	return n.filteredPage(c, a, peerFilter{})
+}
+func (n *Node) filteredPage(c *collection, a indexAsk, f peerFilter) (*indexPage, error) {
+	// Filter changes invalidate just this peer’s position in the index.
+
 	c.mu.Lock()
 	defer c.unlock()
 	if c.closed || c.away.Load() {
 		return nil, errGone
 	}
-	if a.Epoch == c.idx.epoch && a.After > c.idx.seq {
+	epoch := c.idx.epoch + f.tag
+	if a.Epoch == epoch && a.After > c.idx.seq {
 		if c.idx.begun { // in this opening: nobody can have more of it
 			return nil, errGone
 		}
 		n.restoredLocked(c)
 	}
-	if a.Epoch != c.idx.epoch {
+	epoch = c.idx.epoch + f.tag
+	if a.Epoch != epoch {
 		a.After = 0
 	}
-	p := &indexPage{Epoch: c.idx.epoch}
+	p := &indexPage{Epoch: epoch}
 	p.Records, p.Last, p.More = c.idx.since(a.After, pageSize)
-	if !p.More {
+	p.Records = f.keep(p.Records)
+	if !p.More && f.tag == "" {
 		p.Seen = c.seenLocked()
 	}
 	p.Keys = n.keysOf(signers(p.Records, p.Seen))

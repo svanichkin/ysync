@@ -3,6 +3,8 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"testing"
 	"time"
 )
@@ -52,17 +54,47 @@ func TestDeviceFolders(t *testing.T) {
 		pick("+")
 		*m.top().current().field = addr
 		m.open()
+		if e := m.top().current(); e.name != "Имя" || e.field == nil {
+			t.Fatal("name field")
+		}
+		*m.top().current().field = "Ноутбук"
+		m.open()
 		wait()
-		if len(m.stack) != 3 || m.stack[1].slot(1) != 2 || m.stack[1].current().name != addr {
+		if len(m.stack) != 3 || m.stack[1].slot(1) != 2 || m.stack[1].current().name != "Ноутбук" || m.stack[1].current().key != "peer:"+addr {
 			t.Fatal("device card")
 		}
+		pick("Синхронизировать")
 		for _, e := range m.top().items {
 			if e.mark != "" {
 				t.Fatal("unexpected grant")
 			}
 		}
 	}
+	for i, label := range []string{"Демон", "Устройства", "Настройки", "Конфликты", "x"} {
+		if m.top().items[i].name != label {
+			t.Fatal(i, label)
+		}
+	}
 	pick("Устройства")
+	pick("Мой адрес")
+	local, _ := readKey(m.home)
+	if m.top().items[0].name != address(local) || m.top().items[1].name != "Скопировать" {
+		t.Fatal("address")
+	}
+	if runtime.GOOS == "darwin" {
+		bin := t.TempDir()
+		if err := os.WriteFile(filepath.Join(bin, "pbcopy"), []byte("#!/bin/sh\n/bin/cat > \"$RESULT\"\n"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		target := filepath.Join(bin, "result")
+		t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+		t.Setenv("RESULT", target)
+		pick("Скопировать")
+		if b, err := os.ReadFile(target); err != nil || string(b) != address(local) {
+			t.Fatal(string(b), err)
+		}
+	}
+	m.back()
 	add()
 	for _, want := range []string{"✓", "", "✓"} {
 		m.open()
@@ -83,6 +115,29 @@ func TestDeviceFolders(t *testing.T) {
 	if e := m.top().current(); e.key != "share:media" || e.mark != "✓" {
 		t.Fatal(e)
 	}
+	m.back()
+	pick("Исключить")
+	pick("media")
+	if err := os.WriteFile(filepath.Join(base, "media", "demo"), []byte("demo"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	pick("+")
+	pick("demo")
+	wait()
+	cfg, err := load(m.home)
+	if err != nil || len(cfg.Shares["media"].Exclude) > 0 || !slices.Equal(cfg.Shares["media"].PeerExclude[addr], []string{"demo"}) || m.top().current().name != "demo" {
+		t.Fatal(cfg, err)
+	}
+	pick("demo")
+	pick("−")
+	m.open()
+	wait()
+	cfg, err = load(m.home)
+	if err != nil || len(cfg.Shares["media"].PeerExclude) > 0 {
+		t.Fatal(cfg, err)
+	}
+	m.back()
+	m.back()
 	pick("−")
 	m.open()
 	wait()

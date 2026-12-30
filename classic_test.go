@@ -42,7 +42,17 @@ func TestClassicNavigation(t *testing.T) {
 	key(tcell.KeyLeft)
 	key(tcell.KeyDown)
 	key(tcell.KeyEnter)
-	if m.stack[0].current().name != "Синхронизировать" || m.top().nav != 0 || m.top().current().name != "+" {
+	if m.stack[0].current().name != "Устройства" || m.top().current().name != "Мой адрес" {
+		t.Fatal("devices")
+	}
+	key(tcell.KeyLeft)
+	key(tcell.KeyDown)
+	key(tcell.KeyRight)
+	key(tcell.KeyDown)
+	key(tcell.KeyRight)
+	key(tcell.KeyDown)
+	key(tcell.KeyRight)
+	if len(m.stack) != 4 || m.top().nav != 0 || m.top().current().name != "+" {
 		t.Fatal("folder list")
 	}
 	t.Setenv("HOME", t.TempDir())
@@ -65,7 +75,7 @@ func TestClassicNavigation(t *testing.T) {
 		t.Fatal("back to folders")
 	}
 	key(tcell.KeyEsc)
-	if len(m.stack) != 2 {
+	if len(m.stack) != 4 {
 		t.Fatal("back")
 	}
 }
@@ -325,6 +335,13 @@ func TestFolderReturnToList(t *testing.T) {
 			}
 			m.init()
 			m.finish(menuResult{args: []string{"init"}})
+			if m.top().current().name != "+" || m.stack[0].current().name != "Устройства" {
+				t.Fatal("initial device setup")
+			}
+			m.back()
+			m.focusChild("Настройки")
+			m.focusChild("Профиль")
+			m.focusChild("Папки")
 			list := m.top()
 			m.startBrowser(base, m.addFolder)
 			m.move(1)
@@ -345,7 +362,7 @@ func TestFolderReturnToList(t *testing.T) {
 				m.top().pos = m.top().nav + 1
 				m.open()
 			case "back":
-				for len(m.stack) > 2 {
+				for len(m.stack) > 4 {
 					c := m.top()
 					c.pos = c.nav
 					m.open()
@@ -372,7 +389,7 @@ func TestFolderReturnToList(t *testing.T) {
 			case <-time.After(3 * time.Second):
 				t.Fatal("selection not saved")
 			}
-			if len(m.stack) != 2 || m.top().current().name != "9p2000" || m.shift >= 0 || m.at != before {
+			if len(m.stack) != 4 || m.top().current().name != "9p2000" || m.shift >= 0 || m.at != before {
 				t.Fatal("unexpected forward navigation")
 			}
 			cfg, err := load(m.home)

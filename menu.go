@@ -70,7 +70,8 @@ func (m *classic) init() {
 	root := new(column)
 	m.stack = []*column{root}
 	m.done = make(chan menuResult, 1)
-	if _, err := readKey(m.home); err != nil {
+	key, keyErr := readKey(m.home)
+	if keyErr != nil {
 		m.command(root, "Создать профиль", "init")
 		m.navigation(root, true)
 		return
@@ -88,22 +89,11 @@ func (m *classic) init() {
 	exclusions := new(column)
 	for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
 		m.folderMenu(folders, name, cfg.Shares[name], cfg.Rules)
-		m.exclusionMenu(exclusions, name, cfg.Shares[name])
+		m.exclusionMenu(exclusions, name, cfg.Shares[name], "")
 	}
 	m.navigation(folders, false, entry{name: "+", tone: [3]int{40, 200, 70}, run: m.chooseFolder})
-	root.add("Синхронизировать", folders, nil)
-	if len(cfg.Shares) > 0 {
-		m.sub(root, "Исключить", exclusions)
-	}
 	devices := new(column)
-	devices.add("Мой адрес", nil, func() {
-		key, e := readKey(m.home)
-		if e != nil {
-			m.message(e.Error())
-			return
-		}
-		m.message(fmt.Sprint(address(key)))
-	})
+	m.addressMenu(devices, "Мой адрес", address(key))
 	m.devicesMenu(devices, cfg)
 	root.add("Устройства", devices, nil)
 	net := new(column)
@@ -120,17 +110,22 @@ func (m *classic) init() {
 		m.form(c, "Добавить", []string{group.key, "add"}, "URI")
 		m.sub(net, group.name, c)
 	}
-	m.sub(root, "Сеть", net)
 	settings := new(column)
 	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil), nil)
-	m.sub(root, "Настройки", settings)
-	summary := new(column)
-	summary.add("Профиль", nil, func() { m.message(overview(m.home)) })
+	profile := new(column)
+	profile.add("Сведения", nil, func() { m.message(overview(m.home)) })
+	profile.add("Папки", folders, nil)
 	if len(cfg.Shares) > 0 {
-		m.command(summary, "Состояние", "status")
-		m.command(summary, "Конфликты", "conflicts")
+		m.sub(profile, "Исключить", exclusions)
 	}
-	m.sub(root, "Обзор", summary)
+	m.sub(settings, "Профиль", profile)
+	m.sub(settings, "Yggdrasil", net)
+	m.sub(root, "Настройки", settings)
+	if len(cfg.Shares) > 0 {
+		m.command(root, "Конфликты", "conflicts")
+	} else {
+		root.add("Конфликты", nil, func() { m.message("Нет конфликтов") })
+	}
 	m.navigation(root, true)
 }
 func (m *classic) folderMenu(parent *column, name string, s share, general folder.Rules) {
@@ -156,6 +151,17 @@ func (m *classic) folderMenu(parent *column, name string, s share, general folde
 	}})
 	parent.add(filepath.Base(s.Path), c, nil)
 	parent.items[len(parent.items)-1].key = "share:" + name
+}
+
+func (m *classic) focusChild(label string) {
+	c := m.top()
+	for i, e := range c.items {
+		if e.name == label && e.child != nil {
+			c.pos = i
+			m.stack = append(m.stack, e.child)
+			return
+		}
+	}
 }
 
 func (m *classic) finish(r menuResult) {
@@ -212,31 +218,27 @@ func (m *classic) finish(r menuResult) {
 	m.init()
 	m.refresh()
 	switch r.args[0] {
-	case "init", "share", "unshare":
-		for i, e := range m.top().items {
-			if e.name != "Синхронизировать" {
-				continue
+	case "init":
+		m.focusChild("Устройства")
+		m.top().pos = m.top().nav
+		return
+	case "share", "unshare":
+		m.focusChild("Настройки")
+		m.focusChild("Профиль")
+		m.focusChild("Папки")
+		list := m.top()
+		if r.args[0] == "unshare" {
+			if len(old) >= len(m.stack) {
+				list.pos = min(old[len(m.stack)-1].pos, max(0, list.nav-1))
 			}
-			m.top().pos = i
-			if r.args[0] == "init" {
-				m.push(e.child)
-				return
-			}
-			m.stack = append(m.stack, e.child)
-			if r.args[0] == "unshare" {
-				if len(old) > 1 {
-					e.child.pos = min(old[1].pos, max(0, e.child.nav-1))
-				}
-				m.slide(old[len(old)-1], -1)
-			} else {
-				for j, item := range e.child.items {
-					if item.key == "share:"+r.args[1] {
-						e.child.pos = j
-						break
-					}
+			m.slide(old[len(old)-1], -1)
+		} else {
+			for j, item := range list.items {
+				if item.key == "share:"+r.args[1] {
+					list.pos = j
+					break
 				}
 			}
-			return
 		}
 		return
 	}
@@ -249,10 +251,10 @@ func (m *classic) finish(r menuResult) {
 			c.pos = max(0, slices.IndexFunc(c.items, func(e entry) bool { return e.key == "share:"+r.args[3] }))
 			return
 		}
-		if r.args[0] == "device" && r.args[1] == "add" && prev.current().name == "+" {
+		if r.args[0] == "device" && r.args[1] == "add" && prev.current().name == "+" && prev.current().key == "" {
 			addr, _ := netip.ParseAddr(r.args[2])
 			for j, e := range c.items {
-				if e.name == addr.String() && e.child != nil {
+				if e.key == "peer:"+addr.String() && e.child != nil {
 					c.pos = j
 					m.push(e.child)
 					return
@@ -260,8 +262,12 @@ func (m *classic) finish(r menuResult) {
 			}
 			return
 		}
-		if r.args[0] == "exclude" && prev.current().key == "add-exclusion" {
-			c.pos = max(0, slices.IndexFunc(c.items, func(e entry) bool { return e.key == "exclude:"+r.args[2] }))
+		if prev.current().key == "add-exclusion" {
+			path := r.args[2]
+			if r.args[0] == "device" {
+				path = r.args[4]
+			}
+			c.pos = max(0, slices.IndexFunc(c.items, func(e entry) bool { return e.key == "exclude:"+path }))
 			return
 		}
 		if r.args[0] == "rule" && prev.current().name == "+" {

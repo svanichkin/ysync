@@ -42,6 +42,9 @@ import (
 
 // Config is what a Node is opened with.
 type Config struct {
+	// Exclude maps collection, then direct peer, to keys or subtrees omitted
+	// in both directions. Existing copies remain on disk.
+	Exclude map[string]map[string][]string
 	// Shared lists direct peers per collection. A nil map permits all paired
 	// devices. With a non-nil map, missing entries permit no exchange.
 	// Open takes a snapshot. Both peers must allow the collection.
@@ -120,6 +123,7 @@ var ErrUnmerged = errors.New("yggsync: not to be merged")
 
 // Node is this device: its collections and its sessions with the others.
 type Node struct {
+	filters map[string]map[string]peerFilter
 	cfg     Config
 	network Network
 	key     ed25519.PrivateKey
@@ -289,6 +293,11 @@ var lockFile = disk.Lock // tests have it fail
 // Open is the node kept in cfg.Dir (made if need be). One Node at a time
 // may have it open (ErrInUse).
 func Open(cfg Config) (node *Node, err error) {
+	filters, err := compileFilters(cfg.Exclude)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Exclude = nil
 	if cfg.Shared != nil {
 		shared := make(map[string][]string, len(cfg.Shared))
 		for name, peers := range cfg.Shared {
@@ -339,7 +348,7 @@ func Open(cfg Config) (node *Node, err error) {
 	if err != nil {
 		return nil, err
 	}
-	n := &Node{
+	n := &Node{filters: filters,
 		lock: lock, cfg: cfg, network: cfg.Network, key: cfg.Key, self: me, now: time.Now, cols: map[string]*collection{}, sessions: map[*Session]bool{},
 		budgets: map[string]*budget{},
 		devices: map[string]bool{}, wake: make(chan struct{}, 1),
