@@ -263,7 +263,7 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 		m.copyRow(details, addr, addr)
 		m.sub(card, "Адрес", details)
 		card.items = append(card.items, entry{name: "Синхронизация", key: "sync", child: m.syncMenu(cfg, addr)})
-		remove := entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() { m.execute([]string{"device", "remove", addr}) }}
+		remove := entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "Отвязать устройство", run: func() { m.execute([]string{"device", "remove", addr}) }}
 		label := cfg.Names[addr]
 		if label == "" {
 			label = addr

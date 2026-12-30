@@ -95,7 +95,7 @@ func (e entry) rightIcon() string {
 func (c *column) width(cols int) int {
 	w := max(3, c.minWidth)
 	for _, e := range c.items {
-		n := max(uniseg.StringWidth(e.label()), uniseg.StringWidth(e.confirm))
+		n := uniseg.StringWidth(e.label())
 		if e.rightIcon() != "" {
 			n += 2
 		}
@@ -166,8 +166,16 @@ func (m *classic) draw(s tcell.Screen) {
 		m.shift = 0
 	}
 	offset := int(math.Round(float64(m.shift) * math.Pow(1-elapsed, 3)))
+	cur := m.top()
+	cw := cur.width(w)
+	if m.armed != nil && m.armed == &cur.items[cur.pos] {
+		cw = max(cw, min(uniseg.StringWidth(m.armed.confirm)|1, w-8))
+	}
 	draw := func(c *column, l, i int) {
 		width := c.width(w)
+		if c == cur {
+			width = cw
+		}
 		color := faint
 		if i == level {
 			color = accent
@@ -272,8 +280,6 @@ func (m *classic) draw(s tcell.Screen) {
 			}
 		}
 	}
-	cur := m.top()
-	cw := cur.width(w)
 	left := (w-1)/2 - cw/2 + offset
 	draw(cur, left, level)
 	if child := cur.preview(); child != nil {

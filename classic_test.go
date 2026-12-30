@@ -618,3 +618,38 @@ func TestRequiredFieldBlink(t *testing.T) {
 		t.Fatal("typing should stop blinking")
 	}
 }
+
+func TestRemovalConfirmationDisplay(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(96, 24)
+	m := classic{}
+	c := m.groupFolders(config{}, "peer", "id", syncGroup{})
+	m.stack = []*column{c}
+	c.pos = c.nav + 1
+	row := func() string {
+		m.draw(s)
+		var text strings.Builder
+		for x := range 96 {
+			r, _, _, _ := s.GetContent(x, 11)
+			text.WriteRune(r)
+		}
+		return text.String()
+	}
+	initial := row()
+	if !strings.Contains(initial, "−") {
+		t.Fatal(initial)
+	}
+	m.open()
+	if got := row(); !strings.Contains(got, "Удалить навсегда") || m.busy {
+		t.Fatal(got)
+	}
+	m.move(1)
+	m.move(-1)
+	if got := row(); got != initial {
+		t.Fatal(got)
+	}
+}
