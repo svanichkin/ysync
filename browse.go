@@ -2,8 +2,6 @@ package main
 
 import (
 	"cmp"
-	"crypto/sha256"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,15 +15,6 @@ func (m *classic) chooseFolderFor(choose func(string)) {
 		return
 	}
 	m.startBrowser(dir, choose)
-}
-
-func suggestedID(dir string) string {
-	base := filepath.Base(dir)
-	if validName.MatchString(base) {
-		return base
-	}
-	sum := sha256.Sum256([]byte(base))
-	return fmt.Sprintf("folder-%x", sum[:6])
 }
 
 // Only the last ticked directory is submitted on exit from the chooser.

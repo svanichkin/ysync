@@ -74,7 +74,11 @@ func TestClassicNavigation(t *testing.T) {
 	key(tcell.KeyLeft)
 	key(tcell.KeyDown)
 	key(tcell.KeyRight)
-	if len(m.stack) != 4 || m.top().nav != 0 || m.top().current().name != "+" {
+	if len(m.stack) != 4 || m.top().nav != 1 || m.top().current().rightIcon() != "⧉" {
+		t.Fatal("sync address")
+	}
+	createTestGroup(t, &m)
+	if len(m.stack) != 5 || m.top().nav != 1 || m.top().current().name != "+" {
 		t.Fatal("folder list")
 	}
 	t.Setenv("HOME", t.TempDir())
@@ -97,7 +101,7 @@ func TestClassicNavigation(t *testing.T) {
 		t.Fatal("back to folders")
 	}
 	key(tcell.KeyEsc)
-	if len(m.stack) != 4 {
+	if len(m.stack) != 5 {
 		t.Fatal("back")
 	}
 }
@@ -277,18 +281,19 @@ func TestSyncList(t *testing.T) {
 	m.init()
 	m.focusChild("Устройства")
 	m.focusChild("Ноутбук")
-	m.focusChild("Папки")
+	m.focusChild("Синхронизация")
+	m.focusChild("Основное")
 	m.move(1)
 	c := m.top()
-	if c.nav != 2 || len(c.items) != 5 || c.pos != 1 {
+	if c.nav != 3 || len(c.items) != 6 || c.pos != 2 {
 		t.Fatal("folder list layout")
 	}
-	for i, want := range []string{"Папка А", "Папка Б", "+", "<", "x"} {
+	for i, want := range []string{"Название", "Папка А", "Папка Б", "+", "<", "x"} {
 		if c.items[i].name != want {
 			t.Fatal(i, c.items[i].name)
 		}
 	}
-	if !validName.MatchString(suggestedID(a)) {
+	if !validName.MatchString(newSyncID()) {
 		t.Fatal("expected valid generated ID")
 	}
 
@@ -376,7 +381,8 @@ func TestFolderReturnToList(t *testing.T) {
 			m.init()
 			m.focusChild("Устройства")
 			m.focusChild("Ноутбук")
-			m.focusChild("Папки")
+			m.focusChild("Синхронизация")
+			createTestGroup(t, &m)
 			list := m.top()
 			t.Setenv("HOME", base)
 			t.Setenv("USERPROFILE", base)
@@ -399,7 +405,7 @@ func TestFolderReturnToList(t *testing.T) {
 				m.top().pos = m.top().nav + 1
 				m.open()
 			case "back":
-				for len(m.stack) > 4 {
+				for len(m.stack) > 5 {
 					c := m.top()
 					c.pos = c.nav
 					m.open()
@@ -426,12 +432,13 @@ func TestFolderReturnToList(t *testing.T) {
 			case <-time.After(3 * time.Second):
 				t.Fatal("selection not saved")
 			}
-			if len(m.stack) != 4 || m.top().current().key != "share:9p2000" || m.top().current().mark != "✓" || m.shift >= 0 || m.at != before {
+			id := strings.TrimPrefix(m.top().current().key, "share:")
+			if len(m.stack) != 5 || m.top().current().name != "9p2000" || !validName.MatchString(id) || m.top().current().mark != "✓" || m.shift >= 0 || m.at != before {
 				t.Fatal("unexpected forward navigation")
 			}
 			cfg, err := load(m.home)
 			want, canonErr := canonical(selected)
-			if err != nil || canonErr != nil || len(cfg.Shares) != 1 || cfg.Shares["9p2000"].Path != want {
+			if err != nil || canonErr != nil || len(cfg.Shares) != 1 || cfg.Shares[id].Path != want {
 				t.Fatal("wrong folder persisted")
 			}
 		})

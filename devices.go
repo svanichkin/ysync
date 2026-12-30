@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"maps"
+
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -147,8 +147,10 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		if a[0] == "add" && linked {
 			return nil
 		}
+		delete(c.Groups, d)
 		delete(c.Names, d)
 		for name, s := range c.Shares {
+			delete(s.Groups, d)
 			delete(s.PeerExclude, d)
 			s.Devices = slices.DeleteFunc(s.Devices, func(p string) bool { return p == d })
 			c.Shares[name] = s
@@ -186,6 +188,14 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		}
 		c.Shares[a[2]] = s
 		return save(home, c)
+	case "bind":
+		if len(a) != 6 || !linked {
+			return usage("device")
+		}
+		if err := c.bindFolder(home, d, a[3], a[2], a[4], a[5]); err != nil {
+			return err
+		}
+		return save(home, c)
 	case "share":
 		if len(a) != 4 || !linked {
 			return usage("device")
@@ -212,6 +222,9 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 			return errors.New("Папка изменилась")
 		}
 		s.Devices = slices.DeleteFunc(s.Devices, func(p string) bool { return p == d })
+		if a[0] == "deny" {
+			delete(s.Groups, d)
+		}
 		if a[0] == "allow" {
 			s.Devices = append(s.Devices, d)
 			slices.Sort(s.Devices)
@@ -234,42 +247,8 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 		card, details := new(column), new(column)
 		m.copyRow(details, addr, addr)
 		m.sub(card, "Адрес", details)
-		folders := new(column)
-		for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
-			s := cfg.Shares[name]
-			if !slices.Contains(s.Devices, addr) {
-				continue
-			}
-			folder := new(column)
-			m.copyRow(folder, clean(s.Path), s.Path)
-			m.exclusionMenu(folder, name, s, addr)
-			m.navigation(folder, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
-				m.execute([]string{"device", "deny", addr, name, s.Path})
-			}})
-			folders.add(clean(filepath.Base(s.Path)), folder, nil)
-			item := &folders.items[len(folders.items)-1]
-			item.key = "share:" + name
-			item.indicator(true, nil)
-		}
-		addFolder := entry{name: "+", tone: [3]int{40, 200, 70}, run: func() {
-			m.chooseFolderFor(func(dir string) {
-				path, err := canonical(dir)
-				if err != nil {
-					m.message(err.Error())
-					return
-				}
-				for name, s := range cfg.Shares {
-					if s.Path == path {
-						m.execute([]string{"device", "allow", addr, name, s.Path})
-						return
-					}
-				}
-				m.execute([]string{"device", "share", addr, suggestedID(path), path})
-			})
-		}}
+		card.items = append(card.items, entry{name: "Синхронизация", key: "sync", child: m.syncMenu(cfg, addr)})
 		remove := entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() { m.execute([]string{"device", "remove", addr}) }}
-		m.navigation(folders, false, addFolder)
-		card.add("Папки", folders, nil)
 		label := cfg.Names[addr]
 		if label == "" {
 			label = addr

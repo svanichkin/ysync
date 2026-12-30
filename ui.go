@@ -36,6 +36,7 @@ func (c *column) add(name string, next *column, run func()) {
 func (c *column) current() entry { return c.items[c.pos] }
 
 type classic struct {
+	groups     groupMap
 	copied     *entry
 	copyReset  <-chan time.Time
 	armed      *entry
@@ -312,6 +313,7 @@ func (m *classic) refreshStatus(full bool) {
 	if full {
 		if cfg, err := load(m.home); err == nil {
 			names = cfg.Names
+			m.refreshGroups(cfg)
 		}
 	}
 	var visit func(*column)

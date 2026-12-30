@@ -47,6 +47,9 @@ type Config struct {
 	// Both callbacks may run concurrently.
 	DeviceName   func() string
 	OnDeviceName func(peer, name string)
+	// Optional peer-specific application metadata, sent only in verified hello replies.
+	Metadata   func(peer string) []byte
+	OnMetadata func(peer string, data []byte)
 
 	// Exclude maps collection, then direct peer, to keys or subtrees omitted
 	// in both directions. Existing copies remain on disk.

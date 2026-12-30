@@ -30,6 +30,7 @@ const (
 )
 
 type helloMsg struct {
+	Metadata    []byte   `json:"metadata,omitempty"`
 	Name        string   `json:"name,omitempty"`
 	Proto       int      `json:"proto"`
 	Collections []string `json:"collections"`
@@ -226,6 +227,27 @@ func (s *Session) collection(name string) *collection {
 	return s.node.collection(name)
 }
 
+// NotifyMetadata asks the paired peer to retrieve a new hello.
+func (n *Node) NotifyMetadata(peer string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for s := range n.sessions {
+		if s.peer == peer && s.greeted.Load() {
+			s.queueChange("")
+		}
+	}
+}
+
+func (s *Session) queueChange(name string) {
+	s.mu.Lock()
+	s.pending[name] = true
+	s.mu.Unlock()
+	select {
+	case s.toTell <- struct{}{}:
+	default:
+	}
+}
+
 // tell notifies only the sessions sharing this collection.
 func (n *Node) tell(c *collection) {
 	n.mu.Lock()
@@ -234,13 +256,7 @@ func (n *Node) tell(c *collection) {
 		if !n.sharesWith(s.peer, c.name) {
 			continue
 		}
-		s.mu.Lock()
-		s.pending[c.name] = true
-		s.mu.Unlock()
-		select {
-		case s.toTell <- struct{}{}:
-		default:
-		}
+		s.queueChange(c.name)
 	}
 }
 
@@ -310,6 +326,11 @@ func (s *Session) answer(ctx context.Context, method string, params json.RawMess
 		reply := s.hello()
 		if name := s.node.cfg.DeviceName; name != nil {
 			reply.Name = name()
+		}
+		if metadata := s.node.cfg.Metadata; metadata != nil {
+			if data := metadata(s.peer); len(data) <= 256<<10 {
+				reply.Metadata = data
+			}
 		}
 		return reply, nil
 	case "changed":
@@ -481,6 +502,9 @@ func (s *Session) Pull(ctx context.Context) error {
 	}
 	if err := s.met(h.Key); err != nil {
 		return err
+	}
+	if receive := s.node.cfg.OnMetadata; receive != nil && len(h.Metadata) > 0 && len(h.Metadata) <= 256<<10 {
+		receive(s.peer, h.Metadata)
 	}
 	if receive := s.node.cfg.OnDeviceName; receive != nil && h.Name != "" && len(h.Name) <= 256 {
 		receive(s.peer, h.Name)

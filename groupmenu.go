@@ -1,0 +1,162 @@
+package main
+
+import (
+	"cmp"
+	"maps"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+)
+
+func (m *classic) syncMenu(cfg config, peer string) *column {
+	list := new(column)
+	m.copyRow(list, peer, peer)
+	groups := cfg.groupsFor(peer)
+	ids := slices.Sorted(maps.Keys(groups))
+	slices.SortStableFunc(ids, func(a, b string) int { return cmp.Compare(groups[a].Title, groups[b].Title) })
+	if len(ids) > 0 {
+		list.apart = 1
+	}
+	for _, id := range ids {
+		g := groups[id]
+		item := len(list.items)
+		folders := m.groupFolders(cfg, peer, id, g)
+		title := g.Title
+		folders.items[0].field = &title
+		folders.items[0].leave = func() {
+			title = strings.TrimSpace(title)
+			previous := list.items[item].name
+			if title == previous {
+				return
+			}
+			if err := editGroup(m.home, peer, id, previous, title); err != nil {
+				m.notice = err.Error()
+				title = previous
+				return
+			}
+			list.items[item].name = title
+		}
+		list.items = append(list.items, entry{name: g.Title, key: "group:" + id, child: folders})
+	}
+	form := new(column)
+	var title string
+	form.items = []entry{{name: "Название", field: &title, run: func() {
+		id := newSyncID()
+		if err := editGroup(m.home, peer, id, "", title); err != nil {
+			m.notice = err.Error()
+			return
+		}
+		m.finish(menuResult{args: []string{"newgroup", id}})
+	}}}
+	m.navigation(form, false)
+	m.navigation(list, false, entry{name: "+", key: "new-group", tone: [3]int{40, 200, 70}, child: form})
+	return list
+}
+func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *column {
+	folders := &column{pos: 1}
+	folders.add("Название", nil, nil)
+	folders.items[0].key = "group-title"
+	bind := func(id, offer string) {
+		m.chooseFolderFor(func(dir string) {
+			path, err := canonical(dir)
+			if err != nil {
+				m.message(err.Error())
+				return
+			}
+			if id == "" {
+				for existing, s := range cfg.Shares {
+					if s.Path == path {
+						id = existing
+						break
+					}
+				}
+				if id == "" {
+					id = newSyncID()
+				}
+			}
+			m.execute([]string{"device", "bind", peer, id, gid, path, offer})
+		})
+	}
+	for _, id := range slices.Sorted(maps.Keys(cfg.Shares)) {
+		s := cfg.Shares[id]
+		if !slices.Contains(s.Devices, peer) || s.groupFor(peer) != gid {
+			continue
+		}
+		folder := new(column)
+		m.copyRow(folder, clean(s.Path), s.Path)
+		m.exclusionMenu(folder, id, s, peer)
+		m.navigation(folder, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
+			m.execute([]string{"device", "deny", peer, id, s.Path})
+		}})
+		item := entry{name: clean(filepath.Base(s.Path)), key: "share:" + id, child: folder}
+		item.indicator(true, nil)
+		folders.items = append(folders.items, item)
+	}
+	for _, id := range slices.Sorted(maps.Keys(g.Offers)) {
+		if slices.Contains(cfg.Shares[id].Devices, peer) {
+			continue
+		}
+		label := g.Offers[id]
+		folders.items = append(folders.items, entry{name: label, key: "share:" + id, mark: "↓", tone: [3]int{40, 175, 240}, icon: ">", run: func() { bind(id, label) }})
+	}
+	if len(folders.items) > 1 {
+		folders.apart = 1
+	}
+	m.navigation(folders, false, entry{name: "+", key: "new-folder", tone: [3]int{40, 200, 70}, run: func() { bind("", "") }})
+	return folders
+}
+
+// Rebuild changed catalogs without taking focus from an editor or picker.
+func (m *classic) refreshGroups(cfg config) {
+	if reflect.DeepEqual(m.groups, cfg.Groups) || m.armed != nil || m.busy {
+		return
+	}
+	for _, c := range m.stack {
+		if c.browser != nil || c.current().field != nil {
+			return
+		}
+	}
+	root := m.stack[0]
+	for _, row := range root.items {
+		if row.name != "Устройства" || row.child == nil {
+			continue
+		}
+		for _, device := range row.child.items {
+			peer, ok := strings.CutPrefix(device.key, "peer:")
+			if !ok || reflect.DeepEqual(m.groups[peer], cfg.Groups[peer]) {
+				continue
+			}
+			for i := range device.child.items {
+				e := &device.child.items[i]
+				if e.key != "sync" {
+					continue
+				}
+				fresh := m.syncMenu(cfg, peer)
+				old := e.child
+				e.child = fresh
+				for level := slices.Index(m.stack, old); level >= 0 && level < len(m.stack); level++ {
+					current := m.stack[level].current()
+					j := slices.IndexFunc(fresh.items, func(item entry) bool {
+						if current.key != "" {
+							return item.key == current.key
+						}
+						return item.name == current.name
+					})
+					m.stack[level] = fresh
+					if j < 0 {
+						m.stack = m.stack[:level+1]
+						break
+					}
+					fresh.pos = j
+					fresh = fresh.items[j].child
+					if fresh == nil {
+						m.stack = m.stack[:level+1]
+						break
+					}
+				}
+			}
+		}
+	}
+	m.groups = cfg.Groups
+}

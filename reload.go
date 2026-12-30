@@ -87,7 +87,8 @@ func supervise(ctx context.Context, home string, info *log.Logger, ready func(bo
 		default:
 			gate.Close()
 			next, e := load(home)
-			next.Names = nil // Local display labels do not affect the running session.
+			next.Groups = nil // Exchanged by the running session.
+			next.Names = nil  // Local display labels do not affect the running session.
 			if e == nil && !reflect.DeepEqual(current, &next) {
 				e = next.validate(home)
 			}

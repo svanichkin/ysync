@@ -1,0 +1,243 @@
+package main
+
+import (
+	"context"
+	"io"
+	"log"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func createTestGroup(t *testing.T, m *classic) {
+	t.Helper()
+	if m.top().current().rightIcon() != "⧉" {
+		t.Fatal("missing sync address")
+	}
+	m.top().pos = m.top().nav
+	m.open()
+	f := m.top().current().field
+	if f == nil {
+		t.Fatal("expected group form")
+	}
+	*f = "Основное"
+	m.open()
+	if m.top().current().name != "+" || m.top().items[0].field == nil || *m.top().items[0].field != "Основное" {
+		t.Fatal("create group", m.notice)
+	}
+}
+
+func TestGroupExchange(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 65*time.Second)
+	defer cancel()
+	a, b := t.TempDir(), t.TempDir()
+	run := func(home string, args ...string) {
+		t.Helper()
+		if err := execute(ctx, home, args); err != nil {
+			t.Fatal(args, err)
+		}
+	}
+	identity := func(home string) string {
+		run(home, "init")
+		key, err := readKey(home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return address(key)
+	}
+	aa, bb := identity(a), identity(b)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	uri := "tcp://" + ln.Addr().String()
+	ln.Close()
+	run(a, "device", "add", bb)
+	run(b, "device", "add", aa)
+	run(a, "listen", "add", uri)
+	run(b, "peer", "add", uri)
+	done := make(chan error, 2)
+	for _, home := range []string{a, b} {
+		go func() { done <- supervise(ctx, home, log.New(io.Discard, "", 0), func(bool) error { return nil }) }()
+	}
+	defer func() {
+		cancel()
+		for range 2 {
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+		}
+	}()
+	await := func(what string, check func() bool) {
+		t.Helper()
+		for !check() {
+			select {
+			case <-ctx.Done():
+				t.Fatal(what)
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+	}
+	await("pair", func() bool { d := readDiagnostics(a, true); return d != nil && len(d.Online) > 0 })
+	gid, fid, other := newSyncID(), newSyncID(), newSyncID()
+	if err := editGroup(a, bb, gid, "", "Основное"); err != nil {
+		t.Fatal(err)
+	}
+	await("empty group", func() bool { c, _ := load(b); return c.Groups[aa][gid].Title == "Основное" })
+	m := classic{home: b, ctx: ctx}
+	m.init()
+	m.focusChild("Устройства")
+	for i, e := range m.top().items {
+		if e.key == "peer:"+aa {
+			m.top().pos = i
+			m.open()
+			break
+		}
+	}
+	m.focusChild("Синхронизация")
+	m.focusChild("Основное")
+	if m.top().current().name != "+" {
+		t.Fatal("empty group menu")
+	}
+	m.top().pos = 0
+	*m.top().current().field = "Личные"
+	m.move(1)
+	await("reverse rename", func() bool { c, _ := load(a); return c.Groups[bb][gid].Title == "Личные" })
+	dir := t.TempDir()
+	src := makeInputDir(t, dir, "Documents")
+	skip := makeInputDir(t, dir, "Media")
+	if err := os.WriteFile(filepath.Join(src, "note"), []byte("hello"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	run(a, "device", "bind", bb, fid, gid, src, "")
+	run(a, "device", "bind", bb, other, gid, skip, "")
+	await("folder offers", func() bool { c, _ := load(b); return len(c.Groups[aa][gid].Offers) == 2 })
+	cb, err := load(b)
+	if err != nil || len(cb.Shares) != 0 {
+		t.Fatal("offer granted access", err)
+	}
+	ca, _ := load(a)
+	if strings.Contains(string(ca.catalog(bb)), dir) || strings.Contains(string(ca.catalog("another")), gid) {
+		t.Fatal("private catalog leak")
+	}
+	m.refresh()
+	parent := t.TempDir()
+	t.Setenv("HOME", parent)
+	t.Setenv("USERPROFILE", parent)
+	dest := makeInputDir(t, parent, "Локальные")
+	m.focusTestOffer(t, "Documents")
+	for i, e := range m.top().items {
+		if e.name == "Локальные" {
+			m.top().pos = i
+			m.open()
+			break
+		}
+	}
+	if m.top().browser == nil {
+		t.Fatal("picker")
+	}
+	m.top().browser.finish()
+	select {
+	case result := <-m.done:
+		if result.err != nil {
+			t.Fatal(result.err)
+		}
+		m.busy = false
+		m.finish(result)
+	case <-ctx.Done():
+		t.Fatal("bind timeout")
+	}
+	await("file in local destination", func() bool { b, _ := os.ReadFile(filepath.Join(dest, "note")); return string(b) == "hello" })
+	cb, err = load(b)
+	if err != nil || len(cb.Shares) != 1 || cb.Shares[fid].Path == "" || cb.Shares[fid].groupFor(aa) != gid {
+		t.Fatal("unexpected shares", err)
+	}
+	if err := editGroup(a, bb, gid, "Личные", "Архив"); err != nil {
+		t.Fatal(err)
+	}
+	await("rename after sync", func() bool {
+		c, _ := load(b)
+		return c.Groups[aa][gid].Title == "Архив" && c.Shares[fid].Path == cb.Shares[fid].Path
+	})
+}
+func (m *classic) focusTestOffer(t *testing.T, name string) {
+	t.Helper()
+	for i, e := range m.top().items {
+		if e.name == name && e.mark == "↓" {
+			m.top().pos = i
+			m.open()
+			return
+		}
+	}
+	t.Fatal("offer not visible", name, m.top().nav)
+}
+
+func TestConcurrentGroupRenames(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	for _, h := range []string{a, b} {
+		if err := initHome(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ka, _ := readKey(a)
+	kb, _ := readKey(b)
+	aa, bb := address(ka), address(kb)
+	id := newSyncID()
+	for _, p := range []struct{ home, peer, title string }{{a, bb, "Личные"}, {b, aa, "Семья"}} {
+		if err := execute(t.Context(), p.home, []string{"device", "add", p.peer}); err != nil {
+			t.Fatal(err)
+		}
+		if err := editGroup(p.home, p.peer, id, "", p.title); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ca, _ := load(a)
+	cb, _ := load(b)
+	for range 2 {
+		if err := mergeCatalog(t.Context(), a, aa, bb, cb.catalog(aa)); err != nil {
+			t.Fatal(err)
+		}
+		if err := mergeCatalog(t.Context(), b, bb, aa, ca.catalog(bb)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ca, _ = load(a)
+	cb, _ = load(b)
+	if ca.Groups[bb][id].Title == "" || ca.Groups[bb][id].Title != cb.Groups[aa][id].Title || ca.Groups[bb][id].Writer != max(aa, bb) {
+		t.Fatal("rename divergence")
+	}
+}
+func TestCatalogRequiresCurrentOffer(t *testing.T) {
+	h := t.TempDir()
+	if err := initHome(h); err != nil {
+		t.Fatal(err)
+	}
+	peer := linkTestDevice(t, h)
+	key, _ := readKey(h)
+	send := func(label string) error {
+		remote := config{Groups: groupMap{address(key): {"g": {Title: "Фото", Revision: 1, Writer: peer}}}}
+		if label != "" {
+			remote.Shares = map[string]share{"f": {Path: label, Devices: []string{address(key)}, Groups: map[string]string{address(key): "g"}}}
+		}
+		return mergeCatalog(t.Context(), h, address(key), peer, remote.catalog(address(key)))
+	}
+	if err := send("Camera"); err != nil {
+		t.Fatal(err)
+	}
+	if err := send(""); err != nil {
+		t.Fatal(err)
+	}
+	if err := execute(t.Context(), h, []string{"device", "bind", peer, "f", "g", t.TempDir(), "Camera"}); err == nil {
+		t.Fatal("stale offer accepted")
+	}
+	if err := mergeCatalog(t.Context(), h, address(key), peer, []byte(`{"default":{"title":"Основное","folders":{"f":"../../other"}}}`)); err == nil {
+		t.Fatal("accepted path")
+	}
+	c, err := load(h)
+	if err != nil || len(c.Shares) != 0 {
+		t.Fatal("unsolicited share", err)
+	}
+}

@@ -20,6 +20,7 @@ import (
 )
 
 type config struct {
+	Groups groupMap          `json:"syncGroups,omitempty"`
 	Names  map[string]string `json:"deviceNames,omitempty"`
 	Rules  folder.Rules      `json:"conflictRules,omitempty"`
 	Shares map[string]share  `json:"folders"`
@@ -27,6 +28,7 @@ type config struct {
 	Listen []string          `json:"listen,omitempty"`
 }
 type share struct {
+	Groups      map[string]string   `json:"groups,omitempty"`
 	PeerExclude map[string][]string `json:"peerExclude,omitempty"`
 	Devices     []string            `json:"devices,omitempty"`
 	Rules       folder.Rules        `json:"conflictRules,omitempty"`

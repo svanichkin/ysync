@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -74,7 +75,7 @@ func TestDeviceFolders(t *testing.T) {
 		if m.stack[1].current().name != "Ноутбук" || m.top().nav != 2 {
 			t.Fatal("device card")
 		}
-		for i, label := range []string{"Адрес", "Папки"} {
+		for i, label := range []string{"Адрес", "Синхронизация"} {
 			if e := m.top().items[i]; e.name != label || e.rightIcon() != ">" || e.field != nil {
 				t.Fatal(e)
 			}
@@ -90,7 +91,8 @@ func TestDeviceFolders(t *testing.T) {
 		if err != nil || cfg.Names[addr] != "Дома" || m.stack[1].current().name != "Дома" || m.top().items[0].name != "Адрес" {
 			t.Fatal("remote rename", err)
 		}
-		pick("Папки")
+		pick("Синхронизация")
+		createTestGroup(t, &m)
 		for _, e := range m.top().items {
 			if e.mark != "" {
 				t.Fatal("unexpected grant")
@@ -154,7 +156,7 @@ func TestDeviceFolders(t *testing.T) {
 			}
 			m.open()
 			wait()
-			if len(m.stack) != 4 || m.top().nav != 0 {
+			if len(m.stack) != 5 || m.top().nav != 1 {
 				t.Fatal("folder still listed")
 			}
 		}
@@ -166,7 +168,8 @@ func TestDeviceFolders(t *testing.T) {
 	pick("media")
 	m.top().browser.finish()
 	wait()
-	if e := m.top().current(); e.key != "share:media" || e.mark != "✓" {
+	mediaID := strings.TrimPrefix(m.top().current().key, "share:")
+	if e := m.top().current(); !validName.MatchString(mediaID) || e.name != "media" || e.mark != "✓" {
 		t.Fatal(e)
 	}
 	pick("media")
@@ -178,7 +181,7 @@ func TestDeviceFolders(t *testing.T) {
 	pick("demo")
 	wait()
 	cfg, err := load(m.home)
-	if err != nil || len(cfg.Shares["media"].Exclude) > 0 || !slices.Equal(cfg.Shares["media"].PeerExclude[addr], []string{"demo"}) || m.top().current().name != "demo" {
+	if err != nil || len(cfg.Shares[mediaID].Exclude) > 0 || !slices.Equal(cfg.Shares[mediaID].PeerExclude[addr], []string{"demo"}) || m.top().current().name != "demo" {
 		t.Fatal(cfg, err)
 	}
 	pick("demo")
@@ -186,9 +189,10 @@ func TestDeviceFolders(t *testing.T) {
 	m.open()
 	wait()
 	cfg, err = load(m.home)
-	if err != nil || len(cfg.Shares["media"].PeerExclude) > 0 {
+	if err != nil || len(cfg.Shares[mediaID].PeerExclude) > 0 {
 		t.Fatal(cfg, err)
 	}
+	m.back()
 	m.back()
 	m.back()
 	m.back()

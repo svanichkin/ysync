@@ -65,6 +65,7 @@ func (m *classic) init() {
 	self := address(key)
 	m.sub(devices, "Мой адрес", m.selfCard(self, cfg.Names[self]))
 	snapshot := readDiagnostics(m.home, on)
+	m.groups = cfg.Groups
 	m.devicesMenu(devices, cfg, snapshot)
 	root.add("Устройства", devices, nil)
 	settings := new(column)
@@ -194,7 +195,17 @@ func (m *classic) finish(r menuResult) {
 			break
 		}
 		c := m.top()
-		if r.args[0] == "device" && (r.args[1] == "share" || r.args[1] == "allow") && prev.current().name == "+" {
+		if r.args[0] == "newgroup" && prev.current().key == "new-group" {
+			for i, e := range c.items {
+				if e.key == "group:"+r.args[1] {
+					c.pos = i
+					m.stack = append(m.stack, e.child)
+					return
+				}
+			}
+			return
+		}
+		if r.args[0] == "device" && r.args[1] == "bind" && (prev.current().key == "new-folder" || prev.current().key == "share:"+r.args[3]) {
 			c.pos = max(0, slices.IndexFunc(c.items, func(e entry) bool { return e.key == "share:"+r.args[3] }))
 			return
 		}

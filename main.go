@@ -214,6 +214,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 		if len(a) != 0 {
 			return usage(cmd)
 		}
+		configureCatalog(ctx, home, addr, &cfg)
 		cfg.DeviceName = func() string {
 			current, err := load(home)
 			if err != nil {
@@ -345,6 +346,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 	}
 	switch cmd {
 	case "start":
+		defer watchCatalog(ctx, home, n)()
 		if ready != nil {
 			stopReport := reportPeers(home, peerCount, n.OnlineDevices)
 			defer stopReport()
