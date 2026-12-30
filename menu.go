@@ -48,13 +48,13 @@ func (m *classic) init() {
 	m.done = make(chan menuResult, 1)
 	key, keyErr := readKey(m.home)
 	if keyErr != nil {
-		m.command(root, "Создать профиль", "init")
+		m.command(root, tr("CreateProfile"), "init")
 		m.navigation(root, true)
 		return
 	}
 	cfg, err := load(m.home)
 	if err != nil {
-		root.add("Ошибка настроек", nil, func() { m.message(err.Error()) })
+		root.add(tr("ConfigError"), nil, func() { m.message(err.Error()) })
 	}
 	on, _ := running(m.home)
 	perFolder := new(column)
@@ -63,25 +63,25 @@ func (m *classic) init() {
 	}
 	devices := new(column)
 	self := address(key)
-	m.sub(devices, "Мой адрес", m.selfCard(self, cfg.Names[self]))
+	m.sub(devices, tr("MyAddress"), m.selfCard(self, cfg.Names[self]))
 	snapshot := readDiagnostics(m.home, on)
 	m.groups = cfg.Groups
 	m.devicesMenu(devices, cfg, snapshot)
-	root.add("Устройства", devices, nil)
+	root.add(tr("Devices"), devices, nil)
 	settings := new(column)
 	d := new(column)
 	m.daemonItems(d, on)
-	m.sub(settings, "Демон", d)
+	m.sub(settings, tr("Daemon"), d)
 	settings.items[len(settings.items)-1].key = "daemon"
 	peers := entry{key: "peers"}
 	peers.showConnection(snapshot)
 	settings.items = append(settings.items, peers)
-	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
-	m.sub(root, "Настройки", settings)
+	settings.add(tr("Conflicts"), m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
+	m.sub(root, tr("Settings"), settings)
 	if len(cfg.Shares) > 0 {
-		m.command(root, "Конфликты", "conflicts")
+		m.command(root, tr("Conflicts"), "conflicts")
 	} else {
-		root.add("Конфликты", nil, func() { m.message("Нет конфликтов") })
+		root.add(tr("Conflicts"), nil, func() { m.message(tr("NoConflicts")) })
 	}
 	root.items[len(root.items)-1].icon = ">"
 	m.navigation(root, true)
@@ -89,14 +89,14 @@ func (m *classic) init() {
 func (m *classic) folderRules(perFolder *column, name string, s share, general folder.Rules) {
 	policies := new(column)
 	local := s.localRules()
-	m.command(policies, "Общие правила", "policy", name, "auto")
+	m.command(policies, tr("GeneralRules"), "policy", name, "auto")
 	if len(local) == 0 {
 		policies.items[0].indicator(true, nil)
 	} else {
 		policies.items[0].confirm = "✓"
 	}
 	own := m.rulesMenu(name, general, local, nil)
-	policies.add("Свои правила", own, nil)
+	policies.add(tr("CustomRules"), own, nil)
 	if len(local) > 0 {
 		policies.items[1].indicator(true, nil)
 		policies.pos = 1
@@ -138,7 +138,7 @@ func (m *classic) finish(r menuResult) {
 		return
 	case "status", "logs":
 		if r.text == "" {
-			r.text = "Нет записей"
+			r.text = tr("NoEntries")
 		}
 		m.message(r.text)
 		return
@@ -149,7 +149,7 @@ func (m *classic) finish(r menuResult) {
 		return
 	case "conflicts":
 		if r.text == "" {
-			m.message("Нет конфликтов")
+			m.message(tr("NoConflicts"))
 			return
 		}
 		c := &column{conflictQuery: r.args}
@@ -167,14 +167,14 @@ func (m *classic) finish(r menuResult) {
 				label = clean(path)
 			}
 			choice := new(column)
-			choice.add("Показать пути", nil, func() { m.message(path + "\n" + earlier) })
-			for _, a := range [][2]string{{"both", "Сохранить обе"}, {"earlier", "Оставить раннюю"}, {"later", "Оставить позднюю"}} {
+			choice.add(tr("ShowPaths"), nil, func() { m.message(path + "\n" + earlier) })
+			for _, a := range [][2]string{{"both", tr("KeepBoth")}, {"earlier", tr("KeepEarlier")}, {"later", tr("KeepNewer")}} {
 				m.command(choice, a[1], "resolve", name, id, a[0])
 			}
 			m.sub(c, label, choice)
 		}
 		if len(c.items) == 0 {
-			m.message("Нет конфликтов")
+			m.message(tr("NoConflicts"))
 			return
 		}
 		m.navigation(c, false)
@@ -189,7 +189,7 @@ func (m *classic) finish(r menuResult) {
 	m.init()
 	m.refresh()
 	if r.args[0] == "init" {
-		m.focusChild("Устройства")
+		m.focusChild(tr("Devices"))
 		m.top().pos = m.top().nav
 		return
 	}
@@ -249,7 +249,7 @@ func (m *classic) finish(r menuResult) {
 }
 
 func (m *classic) daemonItems(d *column, on bool) {
-	d.minWidth = len([]rune("Перезапустить")) + 2
+	d.minWidth = len([]rune(tr("Restart"))) + 2
 	d.items = nil
 	d.pos = 0
 
@@ -257,14 +257,14 @@ func (m *classic) daemonItems(d *column, on bool) {
 		d.items = append(d.items, entry{name: title, icon: icon, run: func() { m.execute([]string{"daemon", action}) }})
 	}
 	if on {
-		button("Остановить", "■", "stop")
-		button("Перезапустить", "↻", "restart")
+		button(tr("Stop"), "■", "stop")
+		button(tr("Restart"), "↻", "restart")
 	} else {
-		button("Запустить", "▶", "start")
+		button(tr("Start"), "▶", "start")
 	}
-	m.toggle(d, "Автозапуск", "autostart")
+	m.toggle(d, tr("Autostart"), "autostart")
 	if runtime.GOOS == "darwin" {
-		m.toggle(d, "Значки Finder", "finder")
+		m.toggle(d, tr("Finder"), "finder")
 	}
-	m.command(d, "Журналы", "logs")
+	m.command(d, tr("Logs"), "logs")
 }

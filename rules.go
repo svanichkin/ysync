@@ -62,11 +62,6 @@ func (c *config) editRule(args []string) error {
 	return nil
 }
 
-var typeNames = [][2]string{
-	{"text", "Текст"}, {"image", "Изображения"}, {"video", "Видео"}, {"audio", "Аудио"},
-	{"document", "Документы"}, {"archive", "Архивы"}, {"other", "Прочие"}, {"default", "По умолчанию"},
-}
-
 func (m *classic) rulesMenu(scope string, general, local folder.Rules, perFolder *column) *column {
 	c := new(column)
 	active := local
@@ -97,11 +92,11 @@ func (m *classic) rulesMenu(scope string, general, local folder.Rules, perFolder
 					}
 					if err := (folder.Rules{selector: action}).Validate(); err != nil {
 						choices.pos = 0
-						m.message("Укажите расширение, например *.md")
+						m.message(tr("Extension"))
 						return
 					}
 					if _, exists := active[selector]; exists {
-						m.message("Правило уже есть")
+						m.message(tr("DuplicateRule"))
 						return
 					}
 				}
@@ -114,25 +109,25 @@ func (m *classic) rulesMenu(scope string, general, local folder.Rules, perFolder
 		}
 		if pattern == nil {
 			if scope != "@" {
-				option("reset", "Наследовать")
+				option("reset", tr("Inherit"))
 			} else if key == "other" {
-				option("reset", "По умолчанию")
+				option("reset", tr("Default"))
 			}
 		}
 		if key == "text" || strings.HasPrefix(key, "*.") || pattern != nil || value == "merge" {
-			option("merge", "Объединить")
+			option("merge", tr("Merge"))
 		}
-		option("ask", "Спрашивать")
-		option("both", "Сохранить обе")
-		option("newest", "Самая новая")
+		option("ask", tr("Ask"))
+		option("both", tr("KeepBoth"))
+		option("newest", tr("Newest"))
 		if handlers["external"] == "" {
-			option("external", "Внешний решатель · ?")
+			option("external", tr("ExternalUnknown"))
 		} else {
-			option("external", "Внешний решатель")
+			option("external", tr("External"))
 		}
 		for _, name := range slices.Sorted(maps.Keys(handlers)) {
 			if name != "external" {
-				option(name, "Внешний · "+strings.TrimPrefix(name, "external:"))
+				option(name, tr("ExternalNamed")+strings.TrimPrefix(name, "external:"))
 			}
 		}
 		if strings.HasPrefix(value, "external:") && handlers[value] == "" {
@@ -145,6 +140,11 @@ func (m *classic) rulesMenu(scope string, general, local folder.Rules, perFolder
 		}
 		return choices
 	}
+	typeNames := [][2]string{
+		{"text", tr("Text")}, {"image", tr("Images")}, {"video", tr("Video")}, {"audio", tr("Audio")},
+		{"document", tr("Documents")}, {"archive", tr("Archives")}, {"other", tr("Other")}, {"default", tr("Default")},
+	}
+
 	for _, pair := range typeNames {
 		c.add(pair[1], choicesFor(pair[0], nil), nil)
 	}
@@ -154,7 +154,7 @@ func (m *classic) rulesMenu(scope string, general, local folder.Rules, perFolder
 		}
 	}
 	if perFolder != nil && len(perFolder.items) > 0 {
-		m.sub(c, "По папкам", perFolder)
+		m.sub(c, tr("ByFolder"), perFolder)
 	}
 	create := choicesFor("", new(string))
 	m.navigation(c, false, entry{name: "+", tone: [3]int{40, 200, 70}, child: create})

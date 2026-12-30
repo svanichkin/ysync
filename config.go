@@ -119,7 +119,7 @@ func (c config) validate(home string) error {
 		}
 		for _, root := range roots {
 			if inside(root, dir) || inside(dir, root) {
-				return fmt.Errorf("Папки пересекаются — %q и %q", dir, root)
+				return fmt.Errorf(tr("Overlap"), dir, root)
 			}
 		}
 		roots = append(roots, dir)

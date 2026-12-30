@@ -234,7 +234,7 @@ func (m *classic) draw(s tcell.Screen) {
 			}
 			label := e.label()
 			if m.copied == &c.items[j] {
-				label = "Скопировано"
+				label = tr("Copied")
 			}
 			if m.armed == &c.items[j] {
 				label = e.confirm

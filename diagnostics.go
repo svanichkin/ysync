@@ -85,14 +85,14 @@ func (e *entry) showConnection(d *diagnostics) {
 	e.mark = "●"
 	e.tone = [3]int{128, 128, 128}
 	if e.key == "peers" {
-		e.name = "Пиры: —"
+		e.name = tr("UnknownPeers")
 	}
 	if d == nil {
 		return
 	}
 	var on bool
 	if e.key == "peers" {
-		e.name = fmt.Sprintf("Пиры: %d", d.Peers)
+		e.name = fmt.Sprintf(tr("Peers"), d.Peers)
 		on = d.Peers > 0
 	} else {
 		_, on = slices.BinarySearch(d.Online, strings.TrimPrefix(e.key, "peer:"))

@@ -65,14 +65,14 @@ func (s folderScope) access(parent string) folderAccess {
 // The peer supplies only a leaf name. Never follow an existing link at that leaf.
 func (s folderScope) destination(parent string) (string, error) {
 	if !validTitle(s.child) || !filepath.IsLocal(s.child) || filepath.Base(s.child) != s.child || s.child == ".yggsync" {
-		return "", errors.New("Недопустимое имя папки")
+		return "", errors.New(tr("InvalidFolder"))
 	}
 	dir := filepath.Join(parent, s.child)
 	if s.pinned() && dir != s.shares[s.id].Path {
-		return "", errors.New("Папка используется другими устройствами")
+		return "", errors.New(tr("FolderInUse"))
 	}
 	if s.rootAccess(dir) != selectable {
-		return "", errors.New("Папки синхронизации пересекаются")
+		return "", errors.New(tr("RootsOverlap"))
 	}
 	st, err := os.Lstat(dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -82,7 +82,7 @@ func (s folderScope) destination(parent string) (string, error) {
 		return "", err
 	}
 	if !st.IsDir() {
-		return "", errors.New("Путь уже занят")
+		return "", errors.New(tr("PathUsed"))
 	}
 	if dir != s.shares[s.id].Path {
 		f, err := os.Open(dir)
@@ -94,7 +94,7 @@ func (s folderScope) destination(parent string) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			return "", errors.New("Одноимённая папка не пуста")
+			return "", errors.New(tr("Nonempty"))
 		}
 	}
 	return dir, nil
@@ -295,7 +295,7 @@ func (b *folderBrowser) selectEntry(e *entry) {
 func (b *folderBrowser) input() {
 	c := new(column)
 	var path string
-	c.items = append(c.items, entry{name: "Путь", key: "path", field: &path, valid: required, run: func() {
+	c.items = append(c.items, entry{name: tr("Path"), key: "path", field: &path, valid: required, run: func() {
 		if !b.m.checkFields(c) {
 			return
 		}

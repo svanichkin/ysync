@@ -20,6 +20,10 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 		item := len(list.items)
 		folders := m.groupFolders(cfg, peer, id, g)
 		title := g.Title
+		if id == legacyGroup && g.Revision == 0 {
+			title = tr("Main")
+		}
+		stored := g.Title
 		folders.items[0].field = &title
 		folders.items[0].valid = validTitle
 		folders.items[0].leave = func() {
@@ -32,14 +36,15 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 				title = previous
 				return
 			}
-			if err := editGroup(m.home, peer, id, previous, title); err != nil {
+			if err := editGroup(m.home, peer, id, stored, title); err != nil {
 				m.notice = err.Error()
 				title = previous
 				return
 			}
+			stored = title
 			list.items[item].name = title
 		}
-		list.items = append(list.items, entry{name: g.Title, key: "group:" + id, child: folders})
+		list.items = append(list.items, entry{name: title, key: "group:" + id, child: folders})
 	}
 	form := new(column)
 	var title string
@@ -57,7 +62,7 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 		m.finish(menuResult{args: []string{"newgroup", id}})
 		return m.top().current().key == "new-folder"
 	}
-	form.items = []entry{{name: "Название", valid: validTitle, field: &title, run: func() { create() }}}
+	form.items = []entry{{name: tr("Title"), valid: validTitle, field: &title, run: func() { create() }}}
 	form.discard = func() { title = ""; form.pos = 0 }
 	m.groupActions(form, func() {
 		if create() {
@@ -69,7 +74,7 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 }
 func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *column {
 	folders := &column{pos: 1}
-	folders.add("Название", nil, nil)
+	folders.add(tr("Title"), nil, nil)
 	folders.items[0].key = "group-title"
 	bind := func(id, offer string) {
 		m.chooseFolderFor(cfg.folderScope(m.home, peer, id, offer), func(dir string) {
@@ -101,7 +106,7 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 		folder.items = append(folder.items, entry{name: clean(s.Path), key: "folder-path", icon: ">", run: func() {
 			m.changeFolderPath(cfg, peer, gid, id, s)
 		}})
-		folder.items = append(folder.items, entry{name: "История", key: "archive", icon: ">", run: func() { m.archiveRequest(id, s.Path, archiveAction{}) }})
+		folder.items = append(folder.items, entry{name: tr("History"), key: "archive", icon: ">", run: func() { m.archiveRequest(id, s.Path, archiveAction{}) }})
 		m.navigation(folder, false, deleteItem(func() {
 			m.execute([]string{"device", "deny", peer, id, s.Path})
 		}))
@@ -136,7 +141,7 @@ func (m *classic) changeFolderPath(cfg config, peer, gid, id string, s share) {
 		apply := func() { m.execute(append([]string{"device", "repath", peer, id, gid, s.Path, path}, s.Devices...)) }
 		if len(s.Devices) > 1 {
 			prompt := new(column)
-			prompt.add("Изменить для всех устройств", nil, func() { m.back(); apply() })
+			prompt.add(tr("ChangeAll"), nil, func() { m.back(); apply() })
 			m.navigation(prompt, false)
 			m.push(prompt)
 			return
@@ -176,7 +181,7 @@ func (m *classic) refreshGroups(cfg config) {
 	}
 	root := m.stack[0]
 	for _, row := range root.items {
-		if row.name != "Устройства" || row.child == nil {
+		if row.name != tr("Devices") || row.child == nil {
 			continue
 		}
 		for _, device := range row.child.items {

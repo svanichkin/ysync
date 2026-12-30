@@ -31,7 +31,6 @@ type archiveAction struct {
 }
 
 var partialName = regexp.MustCompile("^[0-9a-f]{24}-[0-9a-f]{64}$")
-var changedHistory = errors.New("История изменилась. Откройте её заново")
 
 func readArchive(f *folder.Folder, root *os.Root, id, dir string) (*archive, error) {
 	a := &archive{id: id, root: dir}
@@ -82,13 +81,13 @@ func applyArchive(ctx context.Context, f *folder.Folder, root *os.Root, a *archi
 	switch action.op {
 	case "restore":
 		if len(action.files) != 1 {
-			return changedHistory
+			return errors.New(tr("HistoryChanged"))
 		}
 	case "parts":
 		current = a.parts
 	case "delete":
 	default:
-		return changedHistory
+		return errors.New(tr("HistoryChanged"))
 	}
 	byName := map[string]savedFile{}
 	for _, v := range current {
@@ -97,7 +96,7 @@ func applyArchive(ctx context.Context, f *folder.Folder, root *os.Root, a *archi
 	for _, v := range action.files {
 		now, ok := byName[v.rel]
 		if !ok || !os.SameFile(now.info, v.info) || now.info.Size() != v.info.Size() || !now.info.ModTime().Equal(v.info.ModTime()) {
-			return changedHistory
+			return errors.New(tr("HistoryChanged"))
 		}
 	}
 	if action.op == "restore" {
@@ -128,7 +127,7 @@ func manageArchive(ctx context.Context, home, id, dir string, action archiveActi
 	}
 	s, ok := cfg.Shares[id]
 	if !ok || s.Path != dir {
-		return nil, changedHistory
+		return nil, errors.New(tr("HistoryChanged"))
 	}
 	key, err := readKey(home)
 	if err != nil {
@@ -162,7 +161,7 @@ func manageArchive(ctx context.Context, home, id, dir string, action archiveActi
 			return nil, e
 		}
 		if !st.IsDir() {
-			return nil, changedHistory
+			return nil, errors.New(tr("HistoryChanged"))
 		}
 	}
 	a, err := readArchive(f, r, id, dir)
@@ -196,21 +195,21 @@ func (m *classic) showArchive(a *archive) {
 		v := a.versions[i]
 		detail := new(column)
 		one := a.versions[i : i+1]
-		detail.items = append(detail.items, action("Восстановить", "Вернуть на все устройства?", "restore", one))
+		detail.items = append(detail.items, action(tr("Restore"), tr("RestoreAll"), "restore", one))
 		del := deleteItem(func() { m.archiveRequest(a.id, a.root, archiveAction{"delete", one}) })
-		del.confirm = "Удалить эту копию навсегда?"
+		del.confirm = tr("DeleteOne")
 		m.navigation(detail, false, del)
 		list.add(v.old.At.Local().Format("02.01.2006 15:04:05")+"  "+clean(v.old.Path), detail, nil)
 	}
 	if len(a.versions) > 0 {
 		list.apart = len(list.items)
-		list.items = append(list.items, action("Очистить историю", fmt.Sprintf("Удалить все копии (%d) навсегда?", len(a.versions)), "delete", a.versions))
+		list.items = append(list.items, action(tr("ClearHistory"), fmt.Sprintf(tr("DeleteAll"), len(a.versions)), "delete", a.versions))
 	}
 	if len(a.parts) > 0 {
-		list.items = append(list.items, action(fmt.Sprintf("Сбросить загрузки (%d)", len(a.parts)), "Скачать заново?", "parts", a.parts))
+		list.items = append(list.items, action(fmt.Sprintf(tr("ResetDownloads"), len(a.parts)), tr("DownloadAgain"), "parts", a.parts))
 	}
 	if len(list.items) == 0 {
-		list.add("История пуста", nil, nil)
+		list.add(tr("EmptyHistory"), nil, nil)
 	}
 	m.navigation(list, false)
 	m.push(list)

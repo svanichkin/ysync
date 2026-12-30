@@ -23,7 +23,7 @@ import (
 	"github.com/svanichkin/yggsync/folder"
 )
 
-const help = `ysync [-home DIR] COMMAND
+const help = `ysync [-home DIR] [-lang CODE] COMMAND
 
   (no arguments)                  interactive settings in a terminal
   -d                              start a detached daemon
@@ -75,7 +75,9 @@ func main() {
 	detached := flag.Bool("d", false, "start a detached daemon")
 	background := flag.Bool("daemon", false, "run synchronization service")
 	flag.Usage = func() { fmt.Println(help) }
+	language := flag.String("lang", "", "menu language")
 	flag.Parse()
+	useLanguage(*language)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	var err error
@@ -254,7 +256,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 		}
 		s, ok := current.Shares[a[0]]
 		if !ok || len(a) == 2 && a[1] != s.Path {
-			return errors.New("Папка уже отключена или её путь изменился")
+			return errors.New(tr("Disconnected"))
 		}
 		delete(current.Shares, a[0])
 		if e = current.validate(home); e != nil {
@@ -265,7 +267,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 		}
 		// Release this ID only after the updated configuration is durable.
 		if e = folder.Forget(n, a[0]); e != nil {
-			return fmt.Errorf("Папка отключена, ошибка очистки индекса: %w", e)
+			return fmt.Errorf(tr("CleanupFailed"), e)
 		}
 		return nil
 	}

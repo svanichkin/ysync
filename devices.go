@@ -44,7 +44,7 @@ func learnDeviceName(home, peer, name string) {
 
 func (c *config) setName(d, label string) error {
 	if label == "" || clean(label) != label || len([]rune(label)) > 64 {
-		return errors.New("Проверьте имя устройства")
+		return errors.New(tr("CheckName"))
 	}
 	if c.Names == nil {
 		c.Names = map[string]string{}
@@ -64,7 +64,7 @@ func saveName(home, addr, old, label string) error {
 		return err
 	}
 	if cfg.Names[addr] != old {
-		return errors.New("Имя уже изменилось")
+		return errors.New(tr("NameChanged"))
 	}
 	if label == "" {
 		delete(cfg.Names, addr)
@@ -85,7 +85,7 @@ func (m *classic) selfCard(addr, stored string) *column {
 	}
 	value := display()
 
-	card.items = append(card.items, entry{name: "Имя", field: &value, leave: func() {
+	card.items = append(card.items, entry{name: tr("Name"), field: &value, leave: func() {
 		if value == display() {
 			return
 		}
@@ -127,7 +127,7 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 	}
 	addr, err := netip.ParseAddr(a[1])
 	if err != nil || addr.Zone() != "" || !netip.MustParsePrefix("200::/8").Contains(addr) || addr.String() == n.Address() {
-		return errors.New("Проверьте адрес другого устройства")
+		return errors.New(tr("CheckAddress"))
 	}
 	d := addr.String()
 	linked := slices.Contains(n.Devices(), d)
@@ -170,7 +170,7 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		}
 		s, ok := c.Shares[a[2]]
 		if !ok || !slices.Contains(s.Devices, d) || len(a) >= 5 && a[4] != s.Path {
-			return errors.New("Папка не подключена")
+			return errors.New(tr("NotConnected"))
 		}
 		p, err := rulePath(a[3])
 		if err != nil {
@@ -183,13 +183,13 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		if replace {
 			i := slices.Index(paths, a[5])
 			if i < 0 {
-				return errors.New("Исключение уже изменено")
+				return errors.New(tr("ExclusionChanged"))
 			}
 			if paths[i] == p {
 				return nil
 			}
 			if slices.Contains(paths, p) {
-				return errors.New("Путь уже исключён")
+				return errors.New(tr("PathExcluded"))
 			}
 			paths[i] = p
 		} else {
@@ -212,7 +212,7 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		id := a[2]
 		s, ok := c.Shares[id]
 		if !ok || s.groupFor(d) != a[3] || s.Path != a[4] || !slices.Contains(s.Devices, d) || !slices.Equal(s.Devices, a[6:]) {
-			return errors.New("Папка или список устройств изменились")
+			return errors.New(tr("DevicesChanged"))
 		}
 		next, err := canonical(a[5])
 		if err != nil {
@@ -226,7 +226,7 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 			return nil
 		}
 		if inside(s.Path, next) || inside(next, s.Path) {
-			return errors.New("Выберите папку, не пересекающуюся с прежней")
+			return errors.New(tr("ChooseSeparate"))
 		}
 		s.Path = next
 		c.Shares[id] = s
@@ -241,7 +241,7 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		groups := c.groupsFor(d)
 		g, ok := groups[a[2]]
 		if !ok || g.Deleted {
-			return errors.New("Синхронизация уже удалена")
+			return errors.New(tr("GroupRemoved"))
 		}
 		c.detachGroup(d, a[2])
 		groups[a[2]] = syncGroup{Deleted: true}
@@ -276,14 +276,14 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		return save(home, c)
 	case "allow", "deny":
 		if !linked {
-			return errors.New("Устройство не связано")
+			return errors.New(tr("Unlinked"))
 		}
 		if len(a) < 3 || len(a) > 4 {
 			return usage("device")
 		}
 		s, ok := c.Shares[a[2]]
 		if !ok || len(a) == 4 && a[3] != s.Path {
-			return errors.New("Папка изменилась")
+			return errors.New(tr("FolderChanged"))
 		}
 		s.Devices = slices.DeleteFunc(s.Devices, func(p string) bool { return p == d })
 		if a[0] == "deny" {
@@ -303,7 +303,7 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 	peers, err := y.SavedDevices(filepath.Join(m.home, "state"))
 	if err != nil {
-		c.add("Ошибка списка устройств", nil, func() { m.message(err.Error()) })
+		c.add(tr("DeviceError"), nil, func() { m.message(err.Error()) })
 	}
 	if len(peers) > 0 {
 		c.apart = 1
@@ -311,8 +311,8 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 	for _, addr := range peers {
 		card, details := new(column), new(column)
 		m.copyRow(details, addr, addr)
-		m.sub(card, "Адрес", details)
-		card.items = append(card.items, entry{name: "Синхронизация", key: "sync", child: m.syncMenu(cfg, addr)})
+		m.sub(card, tr("Address"), details)
+		card.items = append(card.items, entry{name: tr("Synchronization"), key: "sync", child: m.syncMenu(cfg, addr)})
 		remove := deleteItem(func() { m.execute([]string{"device", "remove", addr}) })
 		label := cfg.Names[addr]
 		if label == "" {
@@ -326,7 +326,7 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 	}
 	add := new(column)
 	var raw string
-	add.items = append(add.items, entry{name: "Адрес", field: &raw, valid: required, run: func() {
+	add.items = append(add.items, entry{name: tr("Address"), field: &raw, valid: required, run: func() {
 		if m.checkFields(add) {
 			m.execute([]string{"device", "add", strings.TrimSpace(raw)})
 		}

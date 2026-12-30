@@ -319,7 +319,7 @@ func interfaceUI(ctx context.Context, home string) error {
 
 // Say menus/home.go deleteItem, with the terminal sign from ui/home.go.
 func deleteItem(del func()) entry {
-	return entry{key: "del", name: "−", tone: [3]int{230, 40, 40}, confirm: "Удалить навсегда", run: del}
+	return entry{key: "del", name: "−", tone: [3]int{230, 40, 40}, confirm: tr("DeleteForever"), run: del}
 }
 
 func (m *classic) navigation(c *column, root bool, actions ...entry) {
@@ -387,7 +387,7 @@ func (m *classic) refreshStatus(full bool) {
 			switch e.key {
 			case "daemon":
 				e.indicator(on, err)
-				if err == nil && on != (e.child.items[0].name == "Остановить") {
+				if err == nil && on != (e.child.items[0].name == tr("Stop")) {
 					m.daemonItems(e.child, on)
 					m.navigation(e.child, false)
 				}

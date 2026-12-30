@@ -185,7 +185,7 @@ func mergeCatalog(ctx context.Context, home, self, peer string, data []byte) err
 func editGroup(home, peer, id, old, title string) error {
 	title = strings.TrimSpace(title)
 	if !validName.MatchString(id) || !validTitle(title) {
-		return errors.New("Проверьте название синхронизации")
+		return errors.New(tr("CheckTitle"))
 	}
 	key, err := readKey(home)
 	if err != nil {
@@ -201,7 +201,7 @@ func editGroup(home, peer, id, old, title string) error {
 		return err
 	}
 	if !slices.Contains(peers, peer) {
-		return errors.New("Устройство не связано")
+		return errors.New(tr("Unlinked"))
 	}
 	c, err := load(home)
 	if err != nil {
@@ -210,11 +210,11 @@ func editGroup(home, peer, id, old, title string) error {
 	groups := c.groupsFor(peer)
 	g := groups[id]
 	if g.Deleted || g.Title != old {
-		return errors.New("Название уже изменилось")
+		return errors.New(tr("TitleChanged"))
 	}
 	for other, v := range groups {
 		if other != id && strings.EqualFold(v.Title, title) {
-			return errors.New("Название уже используется")
+			return errors.New(tr("TitleUsed"))
 		}
 	}
 	g.Title = title
@@ -223,7 +223,7 @@ func editGroup(home, peer, id, old, title string) error {
 	groups[id] = g
 	c.putGroups(peer, groups)
 	if len(groups) > maxGroups || len(c.catalog(peer)) > maxCatalogBytes {
-		return errors.New("Слишком много синхронизаций")
+		return errors.New(tr("TooManyGroups"))
 	}
 	return save(home, c)
 }
@@ -232,10 +232,10 @@ func editGroup(home, peer, id, old, title string) error {
 func (c *config) bindFolder(home, peer, gid, id, path, offer string) error {
 	g, ok := c.groupsFor(peer)[gid]
 	if !ok || g.Deleted {
-		return errors.New("Синхронизация изменилась")
+		return errors.New(tr("GroupChanged"))
 	}
 	if !validName.MatchString(id) || offer != "" && g.Offers[id] != offer {
-		return errors.New("Предложение изменилось")
+		return errors.New(tr("OfferChanged"))
 	}
 	dir, err := canonical(path)
 	if err != nil {
@@ -245,7 +245,7 @@ func (c *config) bindFolder(home, peer, gid, id, path, offer string) error {
 	if offer != "" {
 		scope := c.folderScope(home, peer, id, offer)
 		if exists && len(s.Devices) > 0 && filepath.Join(dir, offer) != s.Path {
-			return errors.New("Папка используется другими устройствами")
+			return errors.New(tr("FolderInUse"))
 		}
 		dir, err = scope.prepare(dir)
 		if err != nil {
@@ -256,7 +256,7 @@ func (c *config) bindFolder(home, peer, gid, id, path, offer string) error {
 		s.Path = dir
 	}
 	if exists && s.Path != dir {
-		return fmt.Errorf("Папка уже настроена: %s", s.Path)
+		return fmt.Errorf(tr("AlreadyConfigured"), s.Path)
 	}
 	if !exists {
 		if err := c.edit("share", []string{id, dir}); err != nil {
@@ -266,7 +266,7 @@ func (c *config) bindFolder(home, peer, gid, id, path, offer string) error {
 	}
 	if slices.Contains(s.Devices, peer) {
 		if s.groupFor(peer) != gid {
-			return errors.New("Папка уже подключена в другой синхронизации")
+			return errors.New(tr("OtherGroup"))
 		}
 		return nil
 	}
@@ -279,7 +279,7 @@ func (c *config) bindFolder(home, peer, gid, id, path, offer string) error {
 	slices.Sort(s.Devices)
 	c.Shares[id] = s
 	if len(c.catalog(peer)) > maxCatalogBytes {
-		return errors.New("Слишком много папок")
+		return errors.New(tr("TooManyFolders"))
 	}
 	return c.validate(home)
 }

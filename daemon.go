@@ -210,7 +210,7 @@ func control(home, action string) (string, error) {
 	for {
 		select {
 		case e := <-exit:
-			return "", fmt.Errorf("Демон не запущен (%v) · Настройки → Демон → Журналы", e)
+			return "", fmt.Errorf(tr("DaemonFailed"), e)
 		case <-deadline:
 			return "", errors.New("startup still pending, check daemon status")
 		case <-tick.C:

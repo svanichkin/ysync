@@ -25,7 +25,7 @@ func copyText(value string) error {
 		}
 	}
 	if len(command) == 0 {
-		return errors.New("Буфер обмена недоступен")
+		return errors.New(tr("ClipboardUnavailable"))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -36,7 +36,7 @@ func copyText(value string) error {
 
 func (m *classic) copyRow(c *column, label, value string) {
 	i := len(c.items)
-	c.minWidth = max(c.minWidth, len([]rune("Скопировано"))+3)
+	c.minWidth = max(c.minWidth, len([]rune(tr("Copied")))+3)
 	c.add(label, nil, func() {
 		if err := copyText(value); err != nil {
 			m.message(err.Error())
