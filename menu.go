@@ -72,11 +72,9 @@ func (m *classic) init() {
 	root.add("Устройства", devices, nil)
 	settings := new(column)
 	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
-	diag := new(column)
 	peers := entry{key: "peers"}
 	peers.showConnection(snapshot)
-	diag.items = append(diag.items, peers)
-	m.sub(settings, "Диагностика", diag)
+	settings.items = append(settings.items, peers)
 	m.sub(root, "Настройки", settings)
 	if len(cfg.Shares) > 0 {
 		m.command(root, "Конфликты", "conflicts")

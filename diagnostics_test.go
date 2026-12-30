@@ -16,8 +16,7 @@ func TestDiagnosticPeers(t *testing.T) {
 	}
 	m.init()
 	m.focusChild("Настройки")
-	m.focusChild("Диагностика")
-	if m.top().nav != 1 || m.top().current().label() != "● Пиры: —" {
+	if m.top().nav != 2 || m.top().items[1].rightIcon() != "" || m.top().items[1].label() != "● Пиры: —" {
 		t.Fatal(m.top().items)
 	}
 }

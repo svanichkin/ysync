@@ -30,7 +30,7 @@ func TestExclusionMenu(t *testing.T) {
 	}
 	m.init()
 	m.focusChild("Настройки")
-	if m.top().nav != 2 || m.top().items[0].name != "Конфликты" || m.top().items[1].name != "Диагностика" {
+	if m.top().nav != 2 || m.top().items[0].name != "Конфликты" || m.top().items[1].key != "peers" {
 		t.Fatal(m.top().items)
 	}
 	m.back()
