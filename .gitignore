@@ -1,0 +1,5 @@
+/ysync
+/ysync.exe
+/bin/
+*.test
+.DS_Store

@@ -1,0 +1,321 @@
+package main
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"maps"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	y "github.com/svanichkin/yggsync"
+	"github.com/svanichkin/yggsync/folder"
+)
+
+const help = `ysync [-home DIR] COMMAND
+
+  init                            generate a device identity and config
+  address                         print this device's Yggdrasil address
+  device add|remove ADDRESS       trust or forget a sync device
+  device list                     list trusted devices
+  listen add|remove URI           accept a Yggdrasil link, e.g. tcp://0.0.0.0:9200
+  peer add|remove URI             connect to a Yggdrasil link
+  share NAME DIRECTORY [PATH...]  share all or selected relative subtrees
+  only NAME [PATH...]             replace subscriptions (no paths means all)
+  include NAME PATH               subscribe to a file or subtree
+  exclude NAME PATH               omit a file or subtree (takes priority)
+  policy NAME auto|ask|both|newest
+  config                          print config path and settings
+  start                           run continuously until interrupted
+  sync                            scan and exchange once with running peers
+  status                          scan and show local status and last receipts
+  conflicts                       list pending conflicts
+  resolve NAME ID later|earlier|both
+  history                         list recorded changes
+  verify                          verify stored data and journal
+
+Use YSYNC_HOME or -home for a separate identity. Stop start before changing
+settings or opening the database in another process. See README.md.`
+
+func main() {
+	log.SetFlags(0)
+	home := os.Getenv("YSYNC_HOME")
+	if home == "" {
+		dir, e := os.UserConfigDir()
+		if e != nil {
+			log.Fatal(e)
+		}
+		home = filepath.Join(dir, "ysync")
+	}
+	flag.StringVar(&home, "home", home, "state directory")
+	flag.Usage = func() { fmt.Println(help) }
+	flag.Parse()
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if err := execute(ctx, home, flag.Args()); err != nil {
+		log.Print(err)
+		os.Exit(1)
+	}
+}
+
+func execute(ctx context.Context, home string, args []string) (err error) {
+	if len(args) == 0 || args[0] == "help" {
+		fmt.Println(help)
+		return nil
+	}
+	cmd, a := args[0], args[1:]
+	if home == "" {
+		return errors.New("empty state directory")
+	}
+	if cmd == "init" && len(a) == 0 {
+		return initHome(home)
+	}
+	home, err = canonical(home)
+	if err != nil {
+		return fmt.Errorf("state directory (run ysync init first): %w", err)
+	}
+	key, err := readKey(home)
+	if err != nil {
+		return err
+	}
+	addr := address(key)
+	if cmd == "address" && len(a) == 0 {
+		fmt.Println(addr)
+		return nil
+	}
+	if cmd == "config" && len(a) == 0 {
+		file := filepath.Join(home, "config.json")
+		b, e := os.ReadFile(file)
+		if e != nil {
+			return e
+		}
+		fmt.Printf("%s\n%s", file, b)
+		return nil
+	}
+	cfg := y.Config{Key: key, Address: addr, Dir: filepath.Join(home, "state"), OnError: func(name, k string, e error) { log.Printf("%s %q: %v", name, k, e) }}
+	if cmd == "start" || cmd == "sync" {
+		if len(a) != 0 {
+			return usage(cmd)
+		}
+		c, e := load(home)
+		if e != nil {
+			return e
+		}
+		if e = c.validate(home); e != nil {
+			return e
+		}
+		if len(c.Peers)+len(c.Listen) == 0 {
+			return errors.New("add a peer or listener first")
+		}
+		net, e := overlay(key, c)
+		if e != nil {
+			return e
+		}
+		defer func() { err = errors.Join(err, net.Close()) }()
+		cfg.Network = net
+	}
+	n, err := y.Open(cfg)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, n.Close()) }()
+	if cmd == "device" {
+		if len(a) == 1 && a[0] == "list" {
+			for _, d := range n.Devices() {
+				fmt.Println(d)
+			}
+			return nil
+		}
+		if len(a) == 2 {
+			switch a[0] {
+			case "add":
+				return n.Add(a[1])
+			case "remove":
+				return n.Remove(a[1])
+			}
+		}
+		return usage(cmd)
+	}
+	c, err := load(home)
+	if err != nil {
+		return err
+	}
+	switch cmd {
+	case "share", "only", "include", "exclude", "policy", "listen", "peer":
+		if err = c.edit(cmd, a); err != nil {
+			return err
+		}
+		if err = c.validate(home); err != nil {
+			return err
+		}
+		return save(home, c)
+	case "history":
+		if len(a) != 0 {
+			return usage(cmd)
+		}
+		for ev, e := range n.History() {
+			if e != nil {
+				return e
+			}
+			fmt.Printf("%s %s %s %q deleted=%t\n", time.UnixMilli(ev.At).Format(time.RFC3339), ev.What, ev.Change.Collection, ev.Change.Key, ev.Change.Deleted)
+		}
+		return nil
+	case "resolve":
+		if len(a) != 3 {
+			return usage(cmd)
+		}
+	case "start", "sync", "status", "verify", "conflicts":
+		if len(a) != 0 {
+			return usage(cmd)
+		}
+	default:
+		return usage(cmd)
+	}
+	if err = c.validate(home); err != nil {
+		return err
+	}
+	if len(c.Shares) == 0 {
+		return errors.New("no folders configured, run ysync share NAME DIRECTORY")
+	}
+	fs := map[string]*folder.Folder{}
+	names := slices.Sorted(maps.Keys(c.Shares))
+	for _, name := range names {
+		s := c.Shares[name]
+		f, e := folder.Share(n, name, s.Path, s.options(5*time.Second))
+		if e != nil {
+			return fmt.Errorf("%s: %w", name, e)
+		}
+		defer func() { err = errors.Join(err, f.Close()) }()
+		fs[name] = f
+		if e = f.Scan(ctx); e != nil {
+			return fmt.Errorf("scan %s: %w", name, e)
+		}
+	}
+	switch cmd {
+	case "start":
+		log.Printf("ysync %s, %d folders, %d devices", addr, len(fs), len(n.Devices()))
+		return serve(ctx, n, fs)
+	case "sync":
+		if len(n.Devices()) == 0 {
+			return errors.New("no trusted devices")
+		}
+		return n.Sync(ctx)
+	case "verify":
+		return n.Verify(ctx)
+	}
+	for _, name := range names {
+		conflicts, e := fs[name].Conflicts()
+		if e != nil {
+			return e
+		}
+		if cmd == "status" {
+			fmt.Printf("%s %q items=%d conflicts=%d\n", name, c.Shares[name].Path, len(n.Items(name)), len(conflicts))
+			for _, s := range n.Status(name) {
+				fmt.Printf("  %s behind=%t last=%s\n", s.Device, s.Behind, s.Last.Format(time.RFC3339))
+			}
+			continue
+		}
+		for _, x := range conflicts {
+			id := fmt.Sprintf("%x", sha256.Sum256([]byte(x.Earlier)))[:24]
+			if cmd == "conflicts" {
+				fmt.Printf("%s %s %q earlier=%q\n", name, id, x.Path, x.Earlier)
+				continue
+			}
+			if name == a[0] && id == a[1] {
+				ans, ok := map[string]folder.Answer{"later": folder.Later, "earlier": folder.Earlier, "both": folder.Both}[a[2]]
+				if !ok {
+					return usage(cmd)
+				}
+				return fs[name].Resolve(ctx, x, ans)
+			}
+		}
+	}
+	if cmd == "resolve" {
+		return errors.New("no such conflict, run ysync conflicts")
+	}
+	return nil
+}
+
+func usage(cmd string) error {
+	return fmt.Errorf("invalid command or arguments for %q, see ysync help", cmd)
+}
+
+func (c *config) edit(cmd string, a []string) error {
+	if cmd == "share" {
+		if len(a) < 2 {
+			return usage(cmd)
+		}
+		if _, ok := c.Shares[a[0]]; ok {
+			return errors.New("folder already configured")
+		}
+		dir, e := canonical(a[1])
+		if e != nil {
+			return e
+		}
+		c.Shares[a[0]] = share{Path: dir, Include: slices.Clone(a[2:]), Policy: "auto"}
+		return nil
+	}
+	if cmd == "only" && len(a) > 0 {
+		s, ok := c.Shares[a[0]]
+		if !ok {
+			return fmt.Errorf("unknown folder %q", a[0])
+		}
+		s.Include = slices.Clone(a[1:])
+		c.Shares[a[0]] = s
+		return nil
+	}
+	if len(a) != 2 {
+		return usage(cmd)
+	}
+	if cmd == "listen" || cmd == "peer" {
+		list := &c.Peers
+		if cmd == "listen" {
+			list = &c.Listen
+		}
+		switch a[0] {
+		case "add":
+			if !slices.Contains(*list, a[1]) {
+				*list = append(*list, a[1])
+			}
+		case "remove":
+			*list = slices.DeleteFunc(*list, func(v string) bool { return v == a[1] })
+		default:
+			return usage(cmd)
+		}
+		return nil
+	}
+	s, ok := c.Shares[a[0]]
+	if !ok {
+		return fmt.Errorf("unknown folder %q", a[0])
+	}
+	if cmd == "policy" {
+		s.Policy = a[1]
+	} else {
+		p, e := rulePath(a[1])
+		if e != nil {
+			return e
+		}
+		add := &s.Include
+		if cmd == "exclude" {
+			add = &s.Exclude
+		} else {
+			s.Exclude = slices.DeleteFunc(s.Exclude, func(v string) bool { return strings.TrimSuffix(v, "/**") == p })
+		}
+		if !slices.Contains(*add, p) {
+			*add = append(*add, p)
+		}
+	}
+	c.Shares[a[0]] = s
+	return nil
+}
+
+func address(key ed25519.PrivateKey) string { return y.AddressOf(key.Public().(ed25519.PublicKey)) }
