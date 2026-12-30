@@ -72,7 +72,7 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 	folders.add("Название", nil, nil)
 	folders.items[0].key = "group-title"
 	bind := func(id, offer string) {
-		m.chooseFolderFor(func(dir string) {
+		m.chooseFolderFor(cfg.folderScope(m.home, peer, id, offer), func(dir string) {
 			path, err := canonical(dir)
 			if err != nil {
 				m.message(err.Error())
@@ -99,7 +99,7 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 		}
 		folder := new(column)
 		folder.items = append(folder.items, entry{name: clean(s.Path), key: "folder-path", icon: ">", run: func() {
-			m.changeFolderPath(peer, gid, id, s)
+			m.changeFolderPath(cfg, peer, gid, id, s)
 		}})
 		m.exclusionMenu(folder, id, s, peer)
 		m.navigation(folder, false, deleteItem(func() {
@@ -123,14 +123,14 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 	return folders
 }
 
-func (m *classic) changeFolderPath(peer, gid, id string, s share) {
+func (m *classic) changeFolderPath(cfg config, peer, gid, id string, s share) {
 	choose := func(dir string) {
 		path, err := canonical(dir)
 		if err != nil {
 			m.message(err.Error())
 			return
 		}
-		if path == s.Path {
+		if path == filepath.Dir(s.Path) {
 			return
 		}
 		apply := func() { m.execute(append([]string{"device", "repath", peer, id, gid, s.Path, path}, s.Devices...)) }
@@ -143,13 +143,14 @@ func (m *classic) changeFolderPath(peer, gid, id string, s share) {
 		}
 		apply()
 	}
-	m.startBrowser(filepath.Dir(s.Path), choose)
+	parent := filepath.Dir(s.Path)
+	m.startBrowser(filepath.Dir(parent), cfg.folderScope(m.home, peer, id, filepath.Base(s.Path)), choose)
 	c := m.top()
 	if c.browser == nil {
 		return
 	}
 	for i := range c.items {
-		if c.items[i].dir == s.Path {
+		if c.items[i].dir == parent {
 			c.pos = i
 			c.browser.selectEntry(&c.items[i])
 			break

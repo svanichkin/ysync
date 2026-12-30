@@ -180,7 +180,7 @@ func TestFolderBrowserAndConflictChoices(t *testing.T) {
 	makeInputDir(t, base, ".hidden")
 	value := base
 	choose := func(dir string) { value = dir }
-	m.startBrowser(base, choose)
+	m.startBrowser(base, folderScope{}, choose)
 	c := m.top()
 	if c.nav != 1 || c.current().dir != child || c.preview() != nil {
 		t.Fatal("only visible leaf expected")
@@ -194,7 +194,7 @@ func TestFolderBrowserAndConflictChoices(t *testing.T) {
 		t.Fatal("cancel")
 	}
 	nested := makeInputDir(t, child, "Внутри")
-	m.startBrowser(base, choose)
+	m.startBrowser(base, folderScope{}, choose)
 	c = m.top()
 	if c.preview() == nil || c.preview().current().dir != nested {
 		t.Fatal("missing preview")
@@ -657,7 +657,7 @@ func TestRemovalConfirmationDisplay(t *testing.T) {
 func TestRequiredPathAndRuleBlink(t *testing.T) {
 	root := &column{items: []entry{{name: "+"}}}
 	m := classic{stack: []*column{root}}
-	m.startBrowser(t.TempDir(), func(string) { t.Fatal("empty path submitted") })
+	m.startBrowser(t.TempDir(), folderScope{}, func(string) { t.Fatal("empty path submitted") })
 	m.top().browser.input()
 	input := m.top()
 	m.open()

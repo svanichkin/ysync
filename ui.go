@@ -9,6 +9,7 @@ import (
 )
 
 type entry struct {
+	access          folderAccess
 	valid           func(string) bool
 	leave           func()
 	confirm         string
@@ -80,10 +81,13 @@ func (c *column) invalidField() *entry {
 	return nil
 }
 
+func (m *classic) blink(e *entry) {
+	m.blinking = e
+	m.blinkAt = time.Now()
+}
 func (m *classic) checkFields(c *column) bool {
 	if e := c.invalidField(); e != nil {
-		m.blinking = e
-		m.blinkAt = time.Now()
+		m.blink(e)
 		return false
 	}
 	return true

@@ -208,7 +208,7 @@ func (m *classic) draw(s tcell.Screen) {
 			}
 			m.hits = append(m.hits, hit{y, l - 1, l + width, i, j})
 			fg, bg := faint, [3]int{}
-			if i == level {
+			if i == level && e.access != unavailable {
 				fg = normal
 			}
 			if e.field != nil && *e.field == "" && i == level {
@@ -216,6 +216,9 @@ func (m *classic) draw(s tcell.Screen) {
 			}
 			if j == c.pos {
 				bg = color
+				if e.access == unavailable {
+					bg = faint
+				}
 				if i == level && e.tone != [3]int{} {
 					bg = e.tone
 				}

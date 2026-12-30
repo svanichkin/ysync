@@ -127,7 +127,7 @@ func TestGroupExchange(t *testing.T) {
 	parent := t.TempDir()
 	t.Setenv("HOME", parent)
 	t.Setenv("USERPROFILE", parent)
-	dest := makeInputDir(t, parent, "Локальные")
+	dest := filepath.Join(makeInputDir(t, parent, "Локальные"), "Documents")
 	m.focusTestOffer(t, "Documents")
 	for i, e := range m.top().items {
 		if e.name == "Локальные" {
@@ -155,7 +155,7 @@ func TestGroupExchange(t *testing.T) {
 	if err != nil || len(cb.Shares) != 1 || cb.Shares[fid].Path == "" || cb.Shares[fid].groupFor(aa) != gid {
 		t.Fatal("unexpected shares", err)
 	}
-	replacement := makeInputDir(t, parent, "Новая")
+	replacement := filepath.Join(makeInputDir(t, parent, "Новая"), "Documents")
 	m.open()
 	if m.top().current().key != "folder-path" {
 		t.Fatal("missing path action")

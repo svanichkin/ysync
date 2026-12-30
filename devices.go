@@ -202,6 +202,10 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		if err != nil {
 			return err
 		}
+		next, err = c.folderScope(home, d, id, filepath.Base(s.Path)).prepare(next)
+		if err != nil {
+			return err
+		}
 		if next == s.Path {
 			return nil
 		}

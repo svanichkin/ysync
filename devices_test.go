@@ -151,8 +151,8 @@ func TestDeviceFolders(t *testing.T) {
 				t.Fatal("folder path", m.top().current().name, path, err)
 			}
 			m.open()
-			if m.top().browser == nil || m.top().current().dir != path || m.top().current().mark != "✓" {
-				t.Fatal("expected selected folder")
+			if m.top().browser == nil || filepath.Join(m.top().current().dir, "Documents") != path || m.top().current().mark != "✓" {
+				t.Fatal("expected selected parent of Documents")
 			}
 			m.top().browser.finish()
 			if m.busy || m.top().current().name != path {
@@ -312,5 +312,72 @@ func TestFolderPathChangeChecks(t *testing.T) {
 	after, err := load(home)
 	if err != nil || after.Shares["docs"].Path != s.Path {
 		t.Fatal("path changed", err)
+	}
+}
+
+func TestFolderPickerOverlap(t *testing.T) {
+	base, err := canonical(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := makeInputDir(t, base, "Vault")
+	busy := makeInputDir(t, parent, "Downloads")
+	sub := makeInputDir(t, busy, "sub")
+	home := makeInputDir(t, base, "profile")
+	cfg := config{Shares: map[string]share{"used": {Path: busy, Devices: []string{"peer"}}}}
+	scope := cfg.folderScope(home, "peer", "incoming", "Drobo")
+	for _, dir := range []string{busy, sub, home} {
+		if scope.access(dir) != unavailable {
+			t.Fatal(dir)
+		}
+		if _, err := scope.prepare(dir); err == nil {
+			t.Fatal("nested binding", dir)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "Drobo")); !os.IsNotExist(err) {
+			t.Fatal("created nested root", dir)
+		}
+	}
+	if cfg.folderScope(home, "peer", "incoming", "Vault").access(base) != traverseOnly {
+		t.Fatal("ancestor selected")
+	}
+	if cfg.folderScope(home, "peer", "", "").access(parent) != traverseOnly {
+		t.Fatal("local ancestor selected")
+	}
+	if scope.access(parent) != selectable {
+		t.Fatal("sibling blocked")
+	}
+	m := classic{home: home, stack: []*column{{items: []entry{{name: "root"}}}}}
+	var picked string
+	m.startBrowser(parent, scope, func(dir string) { picked = dir })
+	c := m.top()
+	if c.current().name != "Downloads" || c.current().icon != "" || c.preview() != nil {
+		t.Fatal("occupied directory still openable")
+	}
+	m.open()
+	if m.top() != c || m.blinking == nil || c.browser.selected != "" {
+		t.Fatal("occupied directory ticked")
+	}
+	c.browser.input()
+	input := m.top()
+	*input.items[0].field = sub
+	m.open()
+	if m.top() != input || m.blinking != &input.items[0] || picked != "" {
+		t.Fatal("typed nested path accepted")
+	}
+	*input.items[0].field = parent
+	m.open()
+	if picked != parent {
+		t.Fatal("free destination rejected", picked)
+	}
+	if _, err := os.Stat(filepath.Join(parent, "Drobo")); !os.IsNotExist(err) {
+		t.Fatal("preview created directory")
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink(busy, filepath.Join(parent, "Drobo")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := scope.prepare(parent); err == nil {
+			t.Fatal("followed symlink")
+		}
 	}
 }
