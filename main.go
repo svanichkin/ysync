@@ -33,7 +33,7 @@ const help = `ysync [-home DIR] COMMAND
   autostart enable|disable|status  manage login startup for the current user
   init                            generate a device identity and config
   address                         print this device's Yggdrasil address
-  device add ADDRESS [NAME]       link a device
+  device add ADDRESS              link a device
   device remove ADDRESS           unlink a device
   device exclude|unexclude ADDRESS NAME PATH
   device share ADDRESS NAME DIR    add a new folder for just this peer

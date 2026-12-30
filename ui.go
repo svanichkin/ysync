@@ -9,7 +9,6 @@ import (
 )
 
 type entry struct {
-	learn           func(string)
 	leave           func()
 	confirm         string
 	dir             string
@@ -104,6 +103,13 @@ func (m *classic) move(d int) {
 	c := m.top()
 	c.leaveField()
 	c.pos = (c.pos + d + len(c.items)) % len(c.items)
+	if c.current().key == "device-title" {
+		if d < 0 {
+			c.pos = len(c.items) - 1
+		} else {
+			c.pos = 1
+		}
+	}
 }
 func (m *classic) message(msg string) {
 	c := new(column)
@@ -340,8 +346,9 @@ func (m *classic) refreshStatus(full bool) {
 				e.indicator(finderSetting(m.home, "status"))
 			default:
 				if addr, ok := strings.CutPrefix(e.key, "peer:"); ok {
-					if name := names[addr]; name != "" && e.child != nil && e.child.items[0].learn != nil {
-						e.child.items[0].learn(clean(name))
+					if name := names[addr]; name != "" && e.child != nil {
+						e.name = clean(name)
+						e.child.items[0].name = e.name
 					}
 					e.showConnection(diag)
 				}

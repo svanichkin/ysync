@@ -264,6 +264,7 @@ func TestNamesWithoutFolders(t *testing.T) {
 	}
 	run(a, "device", "add", bb)
 	run(b, "device", "add", aa)
+	learnDeviceName(a, bb, "Старое имя")
 	run(a, "listen", "add", uri)
 	run(b, "peer", "add", uri)
 	done := make(chan error, 2)

@@ -22,6 +22,9 @@ func TestDeviceFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	addr := address(key)
+	if err := execute(m.ctx, m.home, []string{"device", "add", addr, "Локальное имя"}); err == nil {
+		t.Fatal("accepted local alias")
+	}
 	if err := execute(m.ctx, m.home, []string{"share", "notes", t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
@@ -63,15 +66,14 @@ func TestDeviceFolders(t *testing.T) {
 		}
 		learnDeviceName(m.home, addr, "Ноутбук")
 		m.refresh()
-		if f := m.top().current().field; f == nil || *f != "Ноутбук" || m.top().items[1].name != addr {
-			t.Fatal("linked device name")
+		if title := m.top().items[0]; title.field != nil || title.name != "Ноутбук" || m.top().current().name != addr {
+			t.Fatal("expected read-only name and focused address")
 		}
-		*m.top().current().field = "Дома"
-		m.move(1)
-		learnDeviceName(m.home, addr, "Сброс")
+		learnDeviceName(m.home, addr, "Дома")
+		m.refresh()
 		cfg, err := load(m.home)
-		if err != nil || cfg.Names[addr] != "Дома" || m.stack[1].current().name != "Дома" {
-			t.Fatal("rename", err)
+		if err != nil || cfg.Names[addr] != "Дома" || m.stack[1].current().name != "Дома" || m.top().items[0].name != "Дома" {
+			t.Fatal("remote rename", err)
 		}
 		pick("Синхронизировать")
 		for _, e := range m.top().items {

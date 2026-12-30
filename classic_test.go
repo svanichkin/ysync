@@ -19,9 +19,10 @@ func linkTestDevice(t *testing.T, home string) string {
 		t.Fatal(err)
 	}
 	addr := address(key)
-	if err := execute(t.Context(), home, []string{"device", "add", addr, "Ноутбук"}); err != nil {
+	if err := execute(t.Context(), home, []string{"device", "add", addr}); err != nil {
 		t.Fatal(err)
 	}
+	learnDeviceName(home, addr, "Ноутбук")
 	return addr
 }
 
@@ -63,7 +64,9 @@ func TestClassicNavigation(t *testing.T) {
 	}
 	key(tcell.KeyDown)
 	key(tcell.KeyRight)
-	key(tcell.KeyDown)
+	if m.top().current().rightIcon() != "⧉" || m.top().items[0].field != nil {
+		t.Fatal("expected focus on address below read-only name")
+	}
 	key(tcell.KeyDown)
 	key(tcell.KeyRight)
 	if len(m.stack) != 4 || m.top().nav != 0 || m.top().current().name != "+" {

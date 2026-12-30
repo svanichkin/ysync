@@ -27,20 +27,23 @@ func learnDeviceName(home, peer, name string) {
 	if _, err := netip.ParseAddr(name); err == nil {
 		return
 	}
-	// Only fill an empty label. saveName checks again under config.lock.
-	if err := saveName(home, peer, "", name); err != nil {
+	lock, err := profileLock(home, "config.lock")
+	if err != nil {
 		return
+	}
+	defer lock.Close()
+	c, err := load(home)
+	if err != nil || c.Names[peer] == name {
+		return
+	}
+	if c.setName(peer, name) == nil {
+		_ = save(home, c)
 	}
 }
 
 func (c *config) setName(d, label string) error {
 	if label == "" || clean(label) != label || len([]rune(label)) > 64 {
 		return errors.New("Проверьте имя устройства")
-	}
-	for other, alias := range c.Names {
-		if other != d && strings.EqualFold(alias, label) {
-			return errors.New("Имя уже занято")
-		}
 	}
 	if c.Names == nil {
 		c.Names = map[string]string{}
@@ -70,12 +73,9 @@ func saveName(home, addr, old, label string) error {
 	return save(home, cfg)
 }
 
-func (m *classic) deviceCard(parent *column, addr, stored string, self bool) *column {
+func (m *classic) selfCard(addr, stored string) *column {
 	card := &column{apart: 1}
-	fallback := ""
-	if self {
-		fallback = defaultDeviceName()
-	}
+	fallback := defaultDeviceName()
 	display := func() string {
 		if stored != "" {
 			return stored
@@ -83,7 +83,7 @@ func (m *classic) deviceCard(parent *column, addr, stored string, self bool) *co
 		return fallback
 	}
 	value := display()
-	index := len(parent.items)
+
 	card.items = append(card.items, entry{name: "Имя", field: &value, leave: func() {
 		if value == display() {
 			return
@@ -93,25 +93,9 @@ func (m *classic) deviceCard(parent *column, addr, stored string, self bool) *co
 			m.notice = err.Error()
 		} else {
 			stored = next
-			if !self {
-				label := stored
-				if label == "" {
-					label = addr
-				}
-				parent.items[index].name = label
-			}
 		}
 		value = display()
 	}})
-	if !self {
-		card.items[0].learn = func(name string) {
-			if stored == "" && value == "" && name != "" {
-				stored = name
-				value = name
-				parent.items[index].name = name
-			}
-		}
-	}
 	m.copyRow(card, addr, addr)
 	return card
 }
@@ -157,22 +141,13 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 	}
 	switch a[0] {
 	case "add", "remove":
-		if len(a) != 2 && !(a[0] == "add" && len(a) == 3) {
+		if len(a) != 2 {
 			return usage("device")
 		}
-		if a[0] == "add" {
-			if len(a) == 3 {
-				label := strings.TrimSpace(a[2])
-				if err := c.setName(d, label); err != nil {
-					return err
-				}
-			}
-			if linked {
-				return save(home, c)
-			}
-		} else {
-			delete(c.Names, d)
+		if a[0] == "add" && linked {
+			return nil
 		}
+		delete(c.Names, d)
 		for name, s := range c.Shares {
 			delete(s.PeerExclude, d)
 			s.Devices = slices.DeleteFunc(s.Devices, func(p string) bool { return p == d })
@@ -256,7 +231,14 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 		c.apart = 1
 	}
 	for _, addr := range peers {
-		card := m.deviceCard(c, addr, cfg.Names[addr], false)
+		card := &column{apart: 1, pos: 1}
+		title := clean(cfg.Names[addr])
+		if title == "" {
+			title = "—"
+		}
+		card.add(title, nil, nil)
+		card.items[0].key = "device-title"
+		m.copyRow(card, addr, addr)
 		folders, exclude := new(column), new(column)
 		for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
 			s := cfg.Shares[name]

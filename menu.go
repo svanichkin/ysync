@@ -63,7 +63,7 @@ func (m *classic) init() {
 	}
 	devices := new(column)
 	self := address(key)
-	m.sub(devices, "Мой адрес", m.deviceCard(devices, self, cfg.Names[self], true))
+	m.sub(devices, "Мой адрес", m.selfCard(self, cfg.Names[self]))
 	snapshot := readDiagnostics(m.home, on)
 	m.devicesMenu(devices, cfg, snapshot)
 	root.add("Устройства", devices, nil)

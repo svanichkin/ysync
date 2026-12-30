@@ -187,7 +187,9 @@ func (m *classic) draw(s tcell.Screen) {
 			if y < 2 || y >= h-2 {
 				continue
 			}
-			m.hits = append(m.hits, hit{y, l - 1, l + width, i, j})
+			if e.key != "device-title" {
+				m.hits = append(m.hits, hit{y, l - 1, l + width, i, j})
+			}
 			fg, bg := faint, [3]int{}
 			if i == level {
 				fg = normal
