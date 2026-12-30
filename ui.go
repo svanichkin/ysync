@@ -278,7 +278,7 @@ func (m *classic) navigation(c *column, root bool, actions ...entry) {
 }
 func (c *column) slot(i int) int {
 	row := i
-	if i >= c.nav {
+	if c.nav > 0 && i >= c.nav {
 		row++
 	}
 	if c.apart > 0 && i >= c.apart {

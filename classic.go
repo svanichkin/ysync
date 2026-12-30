@@ -181,7 +181,9 @@ func (m *classic) draw(s tcell.Screen) {
 		if c.apart > 0 {
 			drawDivider(c.apart)
 		}
-		drawDivider(c.slot(c.nav) - 1)
+		if c.nav > 0 {
+			drawDivider(c.slot(c.nav) - 1)
+		}
 		for j, e := range c.items {
 			y := top + c.slot(j)
 			if y < 2 || y >= h-2 {

@@ -454,3 +454,23 @@ func TestSettingsWithoutProfile(t *testing.T) {
 		t.Fatal("blank selectable line")
 	}
 }
+
+func TestMenuDividerRequiresContent(t *testing.T) {
+	m := classic{}
+	for _, n := range []int{0, 1, 3} {
+		c := new(column)
+		for range n {
+			c.add("Documents", nil, nil)
+		}
+		m.navigation(c, false, entry{name: "+"})
+		start := n
+		if n > 0 {
+			start++
+		}
+		for i := range 4 {
+			if got := c.slot(n + i); got != start+i {
+				t.Fatalf("%d entries, footer offset %d: got row %d, want %d", n, i, got, start+i)
+			}
+		}
+	}
+}
