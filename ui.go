@@ -66,6 +66,8 @@ func (c *column) add(name string, next *column, run func()) {
 func (c *column) current() entry { return c.items[c.pos] }
 
 type classic struct {
+	copied     *entry
+	copyReset  <-chan time.Time
 	armed      *entry
 	notice     string
 	home       string
@@ -225,6 +227,9 @@ func interfaceUI(ctx context.Context, home string) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-m.copyReset:
+			m.copied = nil
+			m.copyReset = nil
 		case msg := <-m.done:
 			m.busy = false
 			m.finish(msg)

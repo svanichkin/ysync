@@ -36,13 +36,15 @@ func copyAddress(value string) error {
 
 func (m *classic) addressMenu(parent *column, title, value string) {
 	c := new(column)
-	c.add(value, nil, func() { m.message(value) })
-	c.add("Скопировать", nil, func() {
+	c.minWidth = max(len(value), len([]rune("Скопировано"))) + 3
+	c.add(value, nil, func() {
 		if err := copyAddress(value); err != nil {
 			m.message(err.Error())
 			return
 		}
-		c.items[1].indicator(true, nil)
+		m.copied = &c.items[0]
+		m.copyReset = time.After(1200 * time.Millisecond)
 	})
+	c.items[0].icon = "⧉"
 	m.sub(parent, title, c)
 }

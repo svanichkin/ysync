@@ -78,7 +78,7 @@ func TestDeviceFolders(t *testing.T) {
 	pick("Устройства")
 	pick("Мой адрес")
 	local, _ := readKey(m.home)
-	if m.top().items[0].name != address(local) || m.top().items[1].name != "Скопировать" {
+	if m.top().items[0].name != address(local) || m.top().nav != 1 || m.top().items[0].rightIcon() != "⧉" {
 		t.Fatal("address")
 	}
 	if runtime.GOOS == "darwin" {
@@ -89,7 +89,11 @@ func TestDeviceFolders(t *testing.T) {
 		target := filepath.Join(bin, "result")
 		t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 		t.Setenv("RESULT", target)
-		pick("Скопировать")
+		before := m.top()
+		pick(address(local))
+		if m.top() != before || m.copied != &before.items[0] || m.copyReset == nil {
+			t.Fatal("missing copy feedback")
+		}
 		if b, err := os.ReadFile(target); err != nil || string(b) != address(local) {
 			t.Fatal(string(b), err)
 		}

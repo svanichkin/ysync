@@ -209,6 +209,9 @@ func (m *classic) draw(s tcell.Screen) {
 				cv.text(l-1, y, strings.Repeat(" ", width+2), fg, bg)
 			}
 			label := e.label()
+			if m.copied == &c.items[j] {
+				label = "Скопировано"
+			}
 			if m.armed == &c.items[j] {
 				label = e.confirm
 			}
