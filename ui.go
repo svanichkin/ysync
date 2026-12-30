@@ -291,18 +291,20 @@ func (e *entry) indicator(on bool, err error) {
 	}
 }
 func (m *classic) refresh() {
+	on, err := running(m.home)
 	var visit func(*column)
 	visit = func(c *column) {
 		for i := range c.items {
 			e := &c.items[i]
 			switch e.key {
 			case "daemon":
-				on, err := running(m.home)
 				e.indicator(on, err)
 				if err == nil && on != (e.child.items[0].name == "Остановить") {
 					m.daemonItems(e.child, on)
 					m.navigation(e.child, false)
 				}
+			case "peers":
+				e.refreshPeers(m.home, on)
 			case "autostart":
 				e.indicator(autostart(m.home, "status"))
 			case "finder":

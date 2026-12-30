@@ -23,30 +23,6 @@ func (m *classic) sub(c *column, title string, child *column) {
 	m.navigation(child, false)
 	c.add(title, child, nil)
 }
-func (m *classic) form(parent *column, title string, args []string, fields ...string) {
-	parent.add(title, m.formColumn(args, fields...), nil)
-}
-func (m *classic) formColumn(args []string, fields ...string) *column {
-	c := new(column)
-	values := make([]string, len(fields))
-	for i, label := range fields {
-		c.items = append(c.items, entry{name: label, field: &values[i]})
-	}
-	c.add("Применить", nil, func() {
-		cmd := slices.Clone(args)
-		for i, v := range values {
-			v = strings.TrimSpace(v)
-			if v == "" {
-				c.pos = i
-				return
-			}
-			cmd = append(cmd, v)
-		}
-		m.execute(cmd)
-	})
-	m.navigation(c, false)
-	return c
-}
 func (m *classic) toggle(c *column, title, key string) {
 	c.add(title, nil, func() {
 		setting := autostart
@@ -97,27 +73,17 @@ func (m *classic) init() {
 	m.addressMenu(devices, "Мой адрес", address(key))
 	m.devicesMenu(devices, cfg)
 	root.add("Устройства", devices, nil)
-	net := new(column)
-	for _, group := range []struct {
-		name, key string
-		list      []string
-	}{{"Подключения", "peer", cfg.Peers}, {"Входящие", "listen", cfg.Listen}} {
-		c := new(column)
-		for _, uri := range group.list {
-			confirm := new(column)
-			m.command(confirm, "Удалить", group.key, "remove", uri)
-			m.sub(c, uri, confirm)
-		}
-		m.form(c, "Добавить", []string{group.key, "add"}, "URI")
-		m.sub(net, group.name, c)
-	}
 	settings := new(column)
 	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
 	settings.add("Папки", folders, nil)
 	if len(cfg.Shares) > 0 {
 		m.sub(settings, "Исключить", exclusions)
 	}
-	m.sub(settings, "Yggdrasil", net)
+	diag := new(column)
+	peers := entry{key: "peers"}
+	peers.refreshPeers(m.home, on)
+	diag.items = append(diag.items, peers)
+	m.sub(settings, "Диагностика", diag)
 	m.sub(root, "Настройки", settings)
 	if len(cfg.Shares) > 0 {
 		m.command(root, "Конфликты", "conflicts")

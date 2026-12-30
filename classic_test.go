@@ -406,7 +406,7 @@ func TestSettingsWithoutProfile(t *testing.T) {
 	m.init()
 	m.focusChild("Настройки")
 	c := m.top()
-	if c.nav != 3 || c.items[0].name != "Конфликты" || c.items[1].name != "Папки" || c.items[2].name != "Yggdrasil" {
+	if c.nav != 3 || c.items[0].name != "Конфликты" || c.items[1].name != "Папки" || c.items[2].name != "Диагностика" {
 		t.Fatal(c.items)
 	}
 	m.message("Первая\n\n  \nВторая")

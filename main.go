@@ -221,6 +221,10 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 			return e
 		}
 		defer func() { err = errors.Join(err, net.Close()) }()
+		if ready != nil {
+			stop := reportPeers(home, net.Core.GetPeers)
+			defer stop()
+		}
 		cfg.Network = net
 	}
 	n, err := y.Open(cfg)

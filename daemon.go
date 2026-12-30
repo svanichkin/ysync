@@ -83,6 +83,7 @@ func runDaemon(ctx context.Context, home string, info *log.Logger) error {
 		return e
 	}
 	defer lock.Close()
+	os.Remove(filepath.Join(home, "daemon.peers"))
 	ready := filepath.Join(home, "daemon.ready")
 	stop := filepath.Join(home, "daemon.stop")
 	if err := os.Remove(ready); err != nil && !os.IsNotExist(err) {

@@ -62,6 +62,16 @@ func TestDaemonReload(t *testing.T) {
 	expect(true)
 	run("listen", "add", uri)
 	expect(false)
+	awaitPeerCount(t, home, "● Пиры: 0", [3]int{230, 40, 40})
+	func() {
+		peer, err := overlay(key, config{Peers: []string{uri}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer peer.Close()
+		awaitPeerCount(t, home, "● Пиры: 1", [3]int{40, 200, 70})
+	}()
+	awaitPeerCount(t, home, "● Пиры: 0", [3]int{230, 40, 40})
 	run("share", "docs", t.TempDir())
 	expect(false)
 	run("rule", "@", "*.md", "ask")
