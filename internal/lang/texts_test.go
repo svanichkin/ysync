@@ -19,9 +19,14 @@ func TestTranslations(t *testing.T) {
 }
 func TestPreferences(t *testing.T) {
 	defer Set("en")
-	SetLanguages("unknown,zh-TW,ru_RU.UTF-8,en-US")
+	SetLanguages("unknown,xx-XX,ru_RU.UTF-8,en-US")
 	if Language() != "ru" {
 		t.Fatal(Language())
+	}
+	for tag, want := range map[string]string{"zh_TW.UTF-8": "zh-Hant", "zh-Hant-HK": "zh-Hant", "zh-CN": "zh", "pt-BR": "pt", "no-NO": "nb", "nn": "nb", "ja_JP": "ja"} {
+		if Match(tag) != want {
+			t.Fatal(tag, Match(tag))
+		}
 	}
 	Set("en-GB")
 	if Language() != "en" {

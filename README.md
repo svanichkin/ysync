@@ -8,7 +8,7 @@ A laptop can share Photos with one computer and Documents with another. Each rec
 
 ## Install
 
-Download an archive and `SHA256SUMS` from the [releases page](https://github.com/svanichkin/ysync/releases). Extract the executable and run it in a terminal. The terminal selects the first supported language in your system preferences. It supports English, French, German, Russian, Spanish, Turkish and Ukrainian, with English as the fallback. Use `ysync -lang en` to override it.
+Download an archive and `SHA256SUMS` from the [releases page](https://github.com/svanichkin/ysync/releases). Extract the executable and run it in a terminal. The terminal selects the first supported language in your system preferences. English is the fallback. The [20 translations](internal/lang/texts) include both Simplified and Traditional Chinese. Use `ysync -lang en` to override it.
 
 | System | Builds | Format |
 | --- | --- | --- |
