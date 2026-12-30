@@ -20,15 +20,17 @@ import (
 )
 
 type config struct {
+	Rules  folder.Rules     `json:"conflictRules,omitempty"`
 	Shares map[string]share `json:"folders"`
 	Peers  []string         `json:"peers,omitempty"`
 	Listen []string         `json:"listen,omitempty"`
 }
 type share struct {
-	Path    string   `json:"path"`
-	Include []string `json:"include,omitempty"`
-	Exclude []string `json:"exclude,omitempty"`
-	Policy  string   `json:"conflict"`
+	Rules   folder.Rules `json:"conflictRules,omitempty"`
+	Path    string       `json:"path"`
+	Include []string     `json:"include,omitempty"`
+	Exclude []string     `json:"exclude,omitempty"`
+	Policy  string       `json:"conflict"`
 }
 
 var validName = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
@@ -72,24 +74,20 @@ func (s share) skip(key string, dir bool) bool {
 	return len(s.Include) > 0
 }
 func (s share) rule(key string) folder.Conflict {
-	switch s.Policy {
-	case "both":
-		return folder.KeepBoth
-	case "newest":
-		return folder.Newest
-	case "auto":
-		if !folder.IsText(key) {
-			return folder.KeepBoth
-		}
-	}
-	return folder.Ask
+	return (folder.ConflictRules{General: generalRules(nil), Folder: s.localRules()}).Conflict(key)
 }
 func (c config) validate(home string) error {
+	if err := c.Rules.Validate(); err != nil {
+		return err
+	}
 	if c.Shares == nil {
 		return errors.New("missing folders object")
 	}
 	roots := []string{home}
 	for name, s := range c.Shares {
+		if err := s.Rules.Validate(); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
 		if !validName.MatchString(name) {
 			return fmt.Errorf("invalid folder name %q", name)
 		}
@@ -211,6 +209,12 @@ func readKey(home string) (ed25519.PrivateKey, error) {
 	}
 	return ed25519.NewKeyFromSeed(b), nil
 }
-func (s share) options(every time.Duration) folder.Options {
-	return folder.Options{Conflict: folder.Ask, Rule: s.rule, Skip: s.skip, Every: every}
+func (s share) options(every time.Duration, general folder.Rules, handlers map[string]folder.Resolver) (folder.Options, error) {
+	opts := folder.Options{Conflict: folder.Ask, Skip: s.skip, Every: every}
+	// Earlier whole-folder policies always attempted a text merge first.
+	if s.Policy != "auto" && len(s.Rules) == 0 {
+		opts.Rule = s.rule
+		return opts, nil
+	}
+	return (folder.ConflictRules{General: generalRules(general), Folder: s.localRules()}).Apply(opts, handlers)
 }

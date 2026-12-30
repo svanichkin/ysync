@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/svanichkin/yggsync/folder"
 )
 
 func (m *classic) execute(args []string) {
@@ -87,7 +89,7 @@ func (m *classic) init() {
 	root.items[len(root.items)-1].key = "daemon"
 	folders := new(column)
 	for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
-		m.folderMenu(folders, name, cfg.Shares[name])
+		m.folderMenu(folders, name, cfg.Shares[name], cfg.Rules)
 	}
 	m.navigation(folders, false, entry{name: "+", tone: [3]int{40, 200, 70}, run: m.chooseFolder})
 	root.add("Синхронизировать", folders, nil)
@@ -119,6 +121,9 @@ func (m *classic) init() {
 		m.sub(net, group.name, c)
 	}
 	m.sub(root, "Сеть", net)
+	settings := new(column)
+	m.sub(settings, "Конфликты", m.rulesMenu("@", cfg.Rules, nil))
+	m.sub(root, "Настройки", settings)
 	summary := new(column)
 	summary.add("Профиль", nil, func() { m.message(overview(m.home)) })
 	if len(cfg.Shares) > 0 {
@@ -128,7 +133,7 @@ func (m *classic) init() {
 	m.sub(root, "Обзор", summary)
 	m.navigation(root, true)
 }
-func (m *classic) folderMenu(parent *column, name string, s share) {
+func (m *classic) folderMenu(parent *column, name string, s share, general folder.Rules) {
 	c := new(column)
 	c.add("ID · "+name, nil, func() { m.message(name) })
 	c.add(shortPath(s.Path), nil, func() { m.message(s.Path) })
@@ -148,14 +153,20 @@ func (m *classic) folderMenu(parent *column, name string, s share) {
 	}
 	m.sub(c, "Что синхронизировать", paths)
 	policies := new(column)
-	for _, p := range [][2]string{{"auto", "Автоматически"}, {"ask", "Спрашивать"}, {"both", "Сохранить обе"}, {"newest", "Самая новая"}} {
-		m.command(policies, p[1], "policy", name, p[0])
-		if p[0] == s.Policy {
-			policies.pos = len(policies.items) - 1
-			policies.items[policies.pos].indicator(true, nil)
-		}
+	local := s.localRules()
+	m.command(policies, "Общие правила", "policy", name, "auto")
+	if len(local) == 0 {
+		policies.items[0].indicator(true, nil)
+	} else {
+		policies.items[0].confirm = "✓"
 	}
-	m.sub(c, "При конфликте", policies)
+	own := m.rulesMenu(name, general, local)
+	policies.add("Свои правила", own, nil)
+	if len(local) > 0 {
+		policies.items[1].indicator(true, nil)
+		policies.pos = 1
+	}
+	m.sub(c, "Конфликты", policies)
 	m.navigation(c, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
 		m.execute([]string{"unshare", name, s.Path})
 	}})
@@ -266,6 +277,14 @@ func (m *classic) finish(r menuResult) {
 			break
 		}
 		c := m.top()
+		if r.args[0] == "rule" && prev.current().name == "+" {
+			for j, e := range c.items {
+				if e.name == r.args[2] {
+					c.pos = j
+					return
+				}
+			}
+		}
 		i := slices.IndexFunc(c.items, func(e entry) bool {
 			if prev.current().key != "" {
 				return e.key == prev.current().key

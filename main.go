@@ -42,6 +42,7 @@ const help = `ysync [-home DIR] COMMAND
   include NAME PATH               subscribe to a file or subtree
   exclude NAME PATH               omit a file or subtree (takes priority)
   policy NAME auto|ask|both|newest
+  rule @|NAME SELECTOR ACTION     @ for global, e.g. rule @ text merge
   config                          print config path and settings
   start                           run continuously until interrupted
   sync                            scan and exchange once with running peers
@@ -163,7 +164,7 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 	}
 	// Config edits never open the running node's index.
 	switch cmd {
-	case "share", "only", "include", "exclude", "policy", "listen", "peer":
+	case "rule", "share", "only", "include", "exclude", "policy", "listen", "peer":
 		lock, e := waitLock(ctx, home, "config.lock")
 		if e != nil {
 			return e
@@ -295,10 +296,26 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 		return errors.New("no folders configured, run ysync share NAME DIRECTORY")
 	}
 	fs := map[string]*folder.Folder{}
+	var handlers map[string]folder.Resolver
+	if cmd == "start" || cmd == "sync" {
+		if programs := resolverPrograms(); len(programs) > 0 {
+			scratch, e := os.MkdirTemp("", "ysync-resolver-")
+			if e != nil {
+				return e
+			}
+			// Folder.Close waits for pending resolvers before this cleanup runs.
+			defer os.RemoveAll(scratch)
+			handlers = resolverHandlers(programs, scratch)
+		}
+	}
 	names := slices.Sorted(maps.Keys(c.Shares))
 	for _, name := range names {
 		s := c.Shares[name]
-		f, e := folder.Share(n, name, s.Path, s.options(5*time.Second))
+		opts, e := s.options(5*time.Second, c.Rules, handlers)
+		if e != nil {
+			return e
+		}
+		f, e := folder.Share(n, name, s.Path, opts)
 		if e != nil {
 			return fmt.Errorf("%s: %w", name, e)
 		}
@@ -366,6 +383,9 @@ func usage(cmd string) error {
 }
 
 func (c *config) edit(cmd string, a []string) error {
+	if cmd == "rule" {
+		return c.editRule(a)
+	}
 	if cmd == "share" {
 		if len(a) < 2 {
 			return usage(cmd)
@@ -415,6 +435,7 @@ func (c *config) edit(cmd string, a []string) error {
 	}
 	if cmd == "policy" {
 		s.Policy = a[1]
+		s.Rules = nil
 	} else {
 		p, e := rulePath(a[1])
 		if e != nil {
