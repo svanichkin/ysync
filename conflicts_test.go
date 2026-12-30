@@ -30,7 +30,7 @@ func TestFolderConflictList(t *testing.T) {
 		}
 	}
 	m.init()
-	for _, label := range []string{"Настройки", "Профиль", "Папки", "alpha"} {
+	for _, label := range []string{"Настройки", "Папки", "alpha"} {
 		m.focusChild(label)
 	}
 	wait := func() {

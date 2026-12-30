@@ -53,12 +53,11 @@ func TestExclusionMenu(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := cfg.Shares["remote"]
-		if !slices.Equal(s.Include, []string{"notes"}) || !slices.Equal(s.Exclude, excluded) || len(m.stack) != 5 || s.skip("notes/.test file", false) != (len(excluded) > 0) {
+		if !slices.Equal(s.Include, []string{"notes"}) || !slices.Equal(s.Exclude, excluded) || len(m.stack) != 4 || s.skip("notes/.test file", false) != (len(excluded) > 0) {
 			t.Fatal(s, len(m.stack))
 		}
 	}
 	pick("Настройки")
-	pick("Профиль")
 	pick("Исключить")
 	pick("9p2000")
 	for _, tc := range []struct{ choice, path string }{{".test file", "notes/.test file"}, {"✓", "notes"}} {

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -51,9 +50,7 @@ func TestClassicNavigation(t *testing.T) {
 	key(tcell.KeyRight)
 	key(tcell.KeyDown)
 	key(tcell.KeyRight)
-	key(tcell.KeyDown)
-	key(tcell.KeyRight)
-	if len(m.stack) != 4 || m.top().nav != 0 || m.top().current().name != "+" {
+	if len(m.stack) != 3 || m.top().nav != 0 || m.top().current().name != "+" {
 		t.Fatal("folder list")
 	}
 	t.Setenv("HOME", t.TempDir())
@@ -76,7 +73,7 @@ func TestClassicNavigation(t *testing.T) {
 		t.Fatal("back to folders")
 	}
 	key(tcell.KeyEsc)
-	if len(m.stack) != 4 {
+	if len(m.stack) != 3 {
 		t.Fatal("back")
 	}
 }
@@ -341,7 +338,6 @@ func TestFolderReturnToList(t *testing.T) {
 			}
 			m.back()
 			m.focusChild("Настройки")
-			m.focusChild("Профиль")
 			m.focusChild("Папки")
 			list := m.top()
 			m.startBrowser(base, m.addFolder)
@@ -363,7 +359,7 @@ func TestFolderReturnToList(t *testing.T) {
 				m.top().pos = m.top().nav + 1
 				m.open()
 			case "back":
-				for len(m.stack) > 4 {
+				for len(m.stack) > 3 {
 					c := m.top()
 					c.pos = c.nav
 					m.open()
@@ -390,7 +386,7 @@ func TestFolderReturnToList(t *testing.T) {
 			case <-time.After(3 * time.Second):
 				t.Fatal("selection not saved")
 			}
-			if len(m.stack) != 4 || m.top().current().name != "9p2000" || m.shift >= 0 || m.at != before {
+			if len(m.stack) != 3 || m.top().current().name != "9p2000" || m.shift >= 0 || m.at != before {
 				t.Fatal("unexpected forward navigation")
 			}
 			cfg, err := load(m.home)
@@ -402,19 +398,15 @@ func TestFolderReturnToList(t *testing.T) {
 	}
 }
 
-func TestProfileMenu(t *testing.T) {
-	base := t.TempDir()
-	t.Setenv("HOME", base)
-	t.Setenv("USERPROFILE", base)
-	m := classic{home: filepath.Join(base, "profile"), cols: 96}
+func TestSettingsWithoutProfile(t *testing.T) {
+	m := classic{home: t.TempDir(), cols: 96}
 	if err := initHome(m.home); err != nil {
 		t.Fatal(err)
 	}
 	m.init()
 	m.focusChild("Настройки")
-	m.focusChild("Профиль")
 	c := m.top()
-	if c.nav != 2 || c.items[0].name != filepath.Join("~", "profile") || c.items[0].icon != "⧉" || c.items[0].run == nil || c.items[1].name != "Папки" {
+	if c.nav != 3 || c.items[0].name != "Конфликты" || c.items[1].name != "Папки" || c.items[2].name != "Yggdrasil" {
 		t.Fatal(c.items)
 	}
 	m.message("Первая\n\n  \nВторая")

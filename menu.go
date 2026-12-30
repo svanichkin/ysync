@@ -113,13 +113,10 @@ func (m *classic) init() {
 	}
 	settings := new(column)
 	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
-	profile := new(column)
-	m.copyRow(profile, shortPath(m.home), m.home)
-	profile.add("Папки", folders, nil)
+	settings.add("Папки", folders, nil)
 	if len(cfg.Shares) > 0 {
-		m.sub(profile, "Исключить", exclusions)
+		m.sub(settings, "Исключить", exclusions)
 	}
-	m.sub(settings, "Профиль", profile)
 	m.sub(settings, "Yggdrasil", net)
 	m.sub(root, "Настройки", settings)
 	if len(cfg.Shares) > 0 {
@@ -244,7 +241,6 @@ func (m *classic) finish(r menuResult) {
 		return
 	case "share", "unshare":
 		m.focusChild("Настройки")
-		m.focusChild("Профиль")
 		m.focusChild("Папки")
 		list := m.top()
 		if r.args[0] == "unshare" {
