@@ -314,3 +314,65 @@ func TestDeviceAddFooter(t *testing.T) {
 		t.Fatal("missing address field")
 	}
 }
+
+func TestFolderReselect(t *testing.T) {
+	base := t.TempDir()
+	first := makeInputDir(t, base, "Alpha")
+	second := makeInputDir(t, base, "Beta")
+	hidden := makeInputDir(t, base, ".Hidden")
+	makeInputDir(t, first, "Inside")
+	m := classic{home: t.TempDir()}
+	if err := initHome(m.home); err != nil {
+		t.Fatal(err)
+	}
+	m.init()
+	m.startBrowser(base, m.confirmFolder)
+	m.open()
+	if m.top().path != first {
+		t.Fatal("expected nested column")
+	}
+	finish := func() { m.key(tcell.NewEventKey(tcell.KeyRune, 'x', 0)) }
+	finish()
+	draft := m.top()
+	check := func(dir, id string) {
+		t.Helper()
+		if m.top() != draft || draft.items[0].name != shortPath(dir) || *draft.items[1].field != id || m.busy {
+			t.Fatalf("expected draft %q %q", dir, id)
+		}
+		cfg, err := load(m.home)
+		if err != nil || len(cfg.Shares) > 0 {
+			t.Fatal("browsing changed sync settings")
+		}
+	}
+	reopen := func(dir string) {
+		t.Helper()
+		draft.pos = 0
+		m.open()
+		if m.top().path != base || m.top().current().dir != dir || m.top().current().mark != "✓" {
+			t.Fatalf("expected %s selected among siblings", dir)
+		}
+	}
+	check(first, "Alpha")
+	reopen(first)
+	m.move(1)
+	m.open()
+	finish()
+	check(second, "Beta")
+	*draft.items[1].field = "shared"
+	reopen(second)
+	m.move(-1)
+	m.open()
+	m.key(tcell.NewEventKey(tcell.KeyEsc, 0, 0))
+	check(second, "shared")
+	reopen(second)
+	m.move(-1)
+	m.open()
+	finish()
+	check(first, "shared")
+	m.back()
+	m.confirmFolder(hidden)
+	draft = m.top()
+	reopen(hidden)
+	finish()
+	check(hidden, suggestedID(hidden))
+}

@@ -25,15 +25,29 @@ func (m *classic) chooseFolder() {
 	m.startBrowser(dir, m.confirmFolder)
 }
 
-func (m *classic) confirmFolder(dir string) {
+func suggestedID(dir string) string {
 	base := filepath.Base(dir)
-	id := base
-	if !validName.MatchString(id) {
-		sum := sha256.Sum256([]byte(base))
-		id = fmt.Sprintf("folder-%x", sum[:6])
+	if validName.MatchString(base) {
+		return base
 	}
+	sum := sha256.Sum256([]byte(base))
+	return fmt.Sprintf("folder-%x", sum[:6])
+}
+
+func (m *classic) confirmFolder(dir string) {
+	id := suggestedID(dir)
 	c := new(column)
-	c.add(shortPath(dir), nil, func() { m.message(dir) })
+	c.add(shortPath(dir), nil, func() {
+		m.browseFrom(filepath.Dir(dir), dir, func(next string) {
+			if id == suggestedID(dir) {
+				id = suggestedID(next)
+			}
+			dir = next
+			c.items[0].name = shortPath(next)
+			c.pos = 0
+		})
+	})
+	c.items[0].icon = ">"
 	c.items = append(c.items, entry{name: "ID на устройствах", key: "shareID", field: &id})
 	c.add("Синхронизировать", nil, func() {
 		if !validName.MatchString(id) {
@@ -60,7 +74,10 @@ type folderBrowser struct {
 }
 
 func (m *classic) startBrowser(dir string, choose func(string)) {
-	b := &folderBrowser{m: m, depth: len(m.stack), choose: choose, columns: make(map[string]*column)}
+	m.browseFrom(dir, "", choose)
+}
+func (m *classic) browseFrom(dir, selected string, choose func(string)) {
+	b := &folderBrowser{m: m, depth: len(m.stack), choose: choose, selected: selected, columns: make(map[string]*column)}
 	// Build the path up to the filesystem root so Left works immediately.
 	var chain []*column
 	for {
@@ -71,6 +88,15 @@ func (m *classic) startBrowser(dir string, choose func(string)) {
 				return
 			}
 			break
+		}
+		if len(chain) == 0 && selected != "" {
+			i := slices.IndexFunc(c.items, func(e entry) bool { return e.dir == selected })
+			if i >= 0 {
+				c.pos = i
+				b.selectEntry(&c.items[i])
+			} else {
+				b.selected = ""
+			}
 		}
 		if len(chain) > 0 {
 			child := chain[len(chain)-1]
@@ -95,6 +121,7 @@ func (m *classic) startBrowser(dir string, choose func(string)) {
 
 func (b *folderBrowser) close() {
 	old := b.m.top()
+	clear(b.m.stack[b.depth:])
 	b.m.stack = b.m.stack[:b.depth]
 	b.m.slide(old, -1)
 }
@@ -117,7 +144,7 @@ func (b *folderBrowser) list(dir string) (*column, error) {
 	slices.SortStableFunc(files, func(a, b os.DirEntry) int { return cmp.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name())) })
 	for _, f := range files {
 		sub := filepath.Join(dir, f.Name())
-		if strings.HasPrefix(f.Name(), ".") && b.columns[sub] == nil {
+		if strings.HasPrefix(f.Name(), ".") && b.columns[sub] == nil && sub != b.selected {
 			continue
 		}
 		if !f.IsDir() {
@@ -159,6 +186,13 @@ func (b *folderBrowser) enter(e *entry) {
 		b.finish()
 		return
 	}
+	b.selectEntry(e)
+	if next.nav > 0 {
+		b.m.push(next)
+	}
+}
+
+func (b *folderBrowser) selectEntry(e *entry) {
 	if b.tick != nil {
 		b.tick.mark = ""
 		b.tick.tone = [3]int{}
@@ -166,9 +200,6 @@ func (b *folderBrowser) enter(e *entry) {
 	b.tick = e
 	b.selected = e.dir
 	e.indicator(true, nil)
-	if next.nav > 0 {
-		b.m.push(next)
-	}
 }
 
 func (b *folderBrowser) input() {

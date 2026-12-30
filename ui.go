@@ -80,6 +80,10 @@ func (m *classic) top() *column { return m.stack[len(m.stack)-1] }
 func (m *classic) back() {
 	if len(m.stack) > 1 {
 		old := m.top()
+		if old.browser != nil && len(m.stack) == old.browser.depth+1 {
+			old.browser.finish()
+			return
+		}
 		m.stack = m.stack[:len(m.stack)-1]
 		m.slide(old, -1)
 	}
@@ -131,6 +135,10 @@ func (m *classic) key(k *tcell.EventKey) {
 			b.input()
 			return
 		case tcell.KeyRune:
+			if k.Rune() == 'x' {
+				b.finish()
+				return
+			}
 			if k.Rune() == '/' || k.Rune() == '~' {
 				b.input()
 			}
