@@ -551,3 +551,70 @@ func TestClassicUniformBackground(t *testing.T) {
 		t.Fatalf("missing text=%v frame=%v divider=%v", text, frame, divider)
 	}
 }
+
+func TestUnfilledGroupExit(t *testing.T) {
+	for _, action := range []string{"Esc", "<", "x", "mouse"} {
+		t.Run(action, func(t *testing.T) {
+			m := classic{home: t.TempDir()}
+			list := m.syncMenu(config{}, "peer")
+			m.stack = []*column{{items: []entry{{name: "root"}}}, list}
+			m.open()
+			form := m.top()
+			*form.current().field = "  "
+			exit := func() {
+				switch action {
+				case "Esc":
+					m.key(tcell.NewEventKey(tcell.KeyEsc, 0, 0))
+				case "mouse":
+					m.hits = []hit{{row: 4, left: 1, right: 5, level: 1, index: 0}}
+					m.mouse(tcell.NewEventMouse(3, 4, tcell.Button1, 0))
+				default:
+					for i, e := range form.items {
+						if e.name == action {
+							form.pos = i
+							m.open()
+							return
+						}
+					}
+				}
+			}
+			exit()
+			if m.top() != form || m.blinking != &form.items[0] || m.notice != "" {
+				t.Fatal("expected inline warning")
+			}
+			exit()
+			if m.top() == form || m.blinking != nil || (action == "x") != (len(m.stack) == 1) {
+				t.Fatal("repeat did not exit")
+			}
+		})
+	}
+}
+func TestRequiredFieldBlink(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(96, 24)
+	m := classic{}
+	m.stack = []*column{m.syncMenu(config{}, "peer")}
+	m.open()
+	m.shift = 0
+	m.open()
+	if m.blinking == nil || m.notice != "" {
+		t.Fatal("missing field blink")
+	}
+	for _, elapsed := range []time.Duration{0, blinkTime} {
+		m.blinkAt = time.Now().Add(-elapsed)
+		m.draw(s)
+		r, _, _, _ := s.GetContent(47, 11)
+		if (r == ' ') != (elapsed == 0) {
+			t.Fatalf("blink at %v: %q", elapsed, r)
+		}
+	}
+	m.back()
+	m.key(tcell.NewEventKey(tcell.KeyRune, 'Я', 0))
+	if m.blinking != nil || m.warned != nil {
+		t.Fatal("typing should stop blinking")
+	}
+}

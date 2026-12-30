@@ -9,6 +9,7 @@ import (
 )
 
 type entry struct {
+	valid           func(string) bool
 	leave           func()
 	confirm         string
 	dir             string
@@ -37,6 +38,9 @@ func (c *column) add(name string, next *column, run func()) {
 func (c *column) current() entry { return c.items[c.pos] }
 
 type classic struct {
+	warned     *column
+	blinking   *entry
+	blinkAt    time.Time
 	groups     groupMap
 	copied     *entry
 	copyReset  <-chan time.Time
@@ -59,21 +63,46 @@ func (c *column) leaveField() {
 		leave()
 	}
 }
-func (m *classic) back() {
+
+// Say desk/model/menu.go: hide the required field for alternate phases.
+const blinkEvery = 90 * time.Millisecond
+const blinkTime = 8 * blinkEvery
+
+func (m *classic) checkFields(c *column) bool {
+	for i := range c.items {
+		e := &c.items[i]
+		if e.valid != nil && !e.valid(strings.TrimSpace(*e.field)) {
+			m.blinking = e
+			m.blinkAt = time.Now()
+			return false
+		}
+	}
+	return true
+}
+func (m *classic) back() { m.tryBack() }
+func (m *classic) tryBack() bool {
 	m.armed = nil
 	if len(m.stack) > 1 {
 		old := m.top()
+		if m.warned != old && !m.checkFields(old) {
+			m.warned = old
+			return false
+		}
+		m.warned = nil
+		m.blinking = nil
 		old.leaveField()
 		if old.discard != nil {
 			old.discard()
 		}
 		if old.browser != nil && len(m.stack) == old.browser.depth+1 {
 			old.browser.finish()
-			return
+			return true
 		}
 		m.stack = m.stack[:len(m.stack)-1]
 		m.slide(old, -1)
+		return true
 	}
+	return false
 }
 func (m *classic) slide(old *column, dir int) {
 	m.shift = dir * (old.width(m.cols)/2 + 7 + m.top().width(m.cols)/2)
@@ -142,6 +171,10 @@ func (m *classic) key(k *tcell.EventKey) {
 		}
 	}
 	f := m.top().current().field
+	if f != nil && (k.Key() == tcell.KeyRune || k.Key() == tcell.KeyBackspace || k.Key() == tcell.KeyBackspace2) {
+		m.blinking = nil
+		m.warned = nil
+	}
 	switch k.Key() {
 	case tcell.KeyCtrlC:
 		m.quit = true
@@ -228,7 +261,7 @@ func interfaceUI(ctx context.Context, home string) error {
 				}
 			}
 		case <-tick.C:
-			if m.shift == 0 {
+			if m.shift == 0 && m.blinking == nil {
 				tick.Stop()
 			}
 		case ev, ok := <-events:
@@ -259,6 +292,8 @@ func interfaceUI(ctx context.Context, home string) error {
 		}
 		if m.shift != 0 {
 			tick.Reset(time.Second / 60)
+		} else if m.blinking != nil {
+			tick.Reset(blinkEvery / 2)
 		}
 	}
 	return nil
@@ -276,7 +311,9 @@ func (m *classic) navigation(c *column, root bool, actions ...entry) {
 			return
 		}
 		for len(m.stack) > 1 {
-			m.back()
+			if !m.tryBack() {
+				return
+			}
 		}
 	})
 	c.items[len(c.items)-1].tone = [3]int{245, 140, 30}

@@ -123,7 +123,9 @@ func (m *classic) mouse(v *tcell.EventMouse) {
 				m.open()
 			} else {
 				for a.level < len(m.stack)-1 {
-					m.back()
+					if !m.tryBack() {
+						return
+					}
 				}
 			}
 			if m.top().pos != a.index {
@@ -139,6 +141,11 @@ func (m *classic) mouse(v *tcell.EventMouse) {
 	}
 }
 func (m *classic) draw(s tcell.Screen) {
+	elapsedBlink := time.Since(m.blinkAt)
+	if elapsedBlink >= blinkTime {
+		m.blinking = nil
+	}
+	hide := m.blinking != nil && (elapsedBlink/blinkEvery)%2 == 0
 	w, h := s.Size()
 	m.cols = w
 	cv := hudCanvas{s, w, h, false}
@@ -212,6 +219,9 @@ func (m *classic) draw(s tcell.Screen) {
 					}
 				}
 				cv.text(l-1, y, strings.Repeat(" ", width+2), fg, bg)
+			}
+			if hide && i == level && m.blinking == &c.items[j] {
+				continue
 			}
 			label := e.label()
 			if m.copied == &c.items[j] {

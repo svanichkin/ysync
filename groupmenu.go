@@ -21,10 +21,15 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 		folders := m.groupFolders(cfg, peer, id, g)
 		title := g.Title
 		folders.items[0].field = &title
+		folders.items[0].valid = validTitle
 		folders.items[0].leave = func() {
 			title = strings.TrimSpace(title)
 			previous := list.items[item].name
 			if title == previous {
+				return
+			}
+			if !validTitle(title) {
+				title = previous
 				return
 			}
 			if err := editGroup(m.home, peer, id, previous, title); err != nil {
@@ -39,6 +44,10 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 	form := new(column)
 	var title string
 	create := func() bool {
+		if !m.checkFields(form) {
+			form.pos = 0
+			return false
+		}
 		id := newSyncID()
 		if err := editGroup(m.home, peer, id, "", title); err != nil {
 			m.notice = err.Error()
@@ -48,13 +57,13 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 		m.finish(menuResult{args: []string{"newgroup", id}})
 		return m.top().current().key == "new-folder"
 	}
-	form.items = []entry{{name: "Название", field: &title, run: func() { create() }}}
+	form.items = []entry{{name: "Название", valid: validTitle, field: &title, run: func() { create() }}}
 	form.discard = func() { title = ""; form.pos = 0 }
 	m.groupActions(form, func() {
 		if create() {
 			m.open()
 		}
-	}, m.back)
+	}, func() { m.warned = form; m.back() })
 	m.navigation(list, false, entry{name: "+", key: "new-group", tone: [3]int{40, 200, 70}, child: form})
 	return list
 }

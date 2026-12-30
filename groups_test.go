@@ -360,7 +360,7 @@ func TestNewGroupActions(t *testing.T) {
 	}
 	m.move(1)
 	m.open()
-	if m.top() != form || form.pos != 0 || m.notice == "" {
+	if m.top() != form || form.pos != 0 || m.notice != "" || m.blinking != &form.items[0] {
 		t.Fatal("empty name accepted")
 	}
 	*form.current().field = "Черновик"
