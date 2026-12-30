@@ -235,3 +235,33 @@ func TestSyncList(t *testing.T) {
 		t.Fatal("cancel")
 	}
 }
+
+func TestDaemonIcons(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	m := classic{home: t.TempDir()}
+	d := new(column)
+	m.stack = []*column{d}
+	for _, w := range []int{96, 18} {
+		s.SetSize(w, 24)
+		for _, on := range []bool{false, true} {
+			m.daemonItems(d, on)
+			m.navigation(d, false)
+			m.draw(s)
+			icons := "▶"
+			if on {
+				icons = "■↻"
+			}
+			x := (w-1)/2 - d.width(w)/2 + d.width(w) - 1
+			for i, want := range []rune(icons) {
+				got, _, _, _ := s.GetContent(x, 11+i)
+				if got != want {
+					t.Fatalf("width %d got %q want %q", w, got, want)
+				}
+			}
+		}
+	}
+}

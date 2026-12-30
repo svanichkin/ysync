@@ -89,11 +89,17 @@ func (e entry) label() string {
 	}
 	return e.name
 }
+func (e entry) rightIcon() string {
+	if e.child != nil {
+		return ">"
+	}
+	return e.icon
+}
 func (c *column) width(cols int) int {
 	w := max(3, c.minWidth)
 	for _, e := range c.items {
 		n := uniseg.StringWidth(e.label())
-		if e.child != nil {
+		if e.rightIcon() != "" {
 			n += 2
 		}
 		if e.field != nil {
@@ -205,7 +211,12 @@ func (m *classic) draw(s tcell.Screen) {
 					label = *e.field + "▏"
 				}
 			}
-			if uniseg.StringWidth(label) > width {
+			available := width
+			icon := e.rightIcon()
+			if icon != "" {
+				available -= 2
+			}
+			if uniseg.StringWidth(label) > available {
 				if editing {
 					g := uniseg.NewGraphemes(label)
 					n := uniseg.StringWidth(label)
@@ -214,13 +225,13 @@ func (m *classic) draw(s tcell.Screen) {
 						label = label[len(g.Str()):]
 					}
 				} else {
-					label = wrap(label, width)[0]
+					label = wrap(label, available)[0]
 				}
 			}
 			x := l + width/2 - uniseg.StringWidth(label)/2
-			if e.child != nil {
+			if icon != "" {
 				x = l
-				cv.text(l+width-1, y, ">", fg, bg)
+				cv.text(l+width-1, y, icon, fg, bg)
 			}
 			cv.text(x, y, label, fg, bg)
 			if e.tone != [3]int{} {

@@ -41,12 +41,12 @@ func overview(home string) string {
 }
 
 type entry struct {
-	name      string
-	key, mark string
-	tone      [3]int
-	child     *column
-	field     *string
-	run       func()
+	name            string
+	key, mark, icon string
+	tone            [3]int
+	child           *column
+	field           *string
+	run             func()
 }
 type column struct {
 	minWidth int
@@ -276,11 +276,6 @@ func (m *classic) refresh() {
 			case "daemon":
 				on, err := running(m.home)
 				e.indicator(on, err)
-				if on && waitingForSetup(m.home) {
-					e.name = "Демон · ожидание"
-				} else {
-					e.name = "Демон"
-				}
 				if err == nil && on != (e.child.items[0].name == "Остановить") {
 					m.daemonItems(e.child, on)
 					m.navigation(e.child, false)

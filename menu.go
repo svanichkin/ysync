@@ -265,15 +265,18 @@ func (m *classic) finish(r menuResult) {
 }
 
 func (m *classic) daemonItems(d *column, on bool) {
-	d.minWidth = len([]rune("Перезапустить"))
+	d.minWidth = len([]rune("Перезапустить")) + 2
 	d.items = nil
 	d.pos = 0
 
+	button := func(title, icon, action string) {
+		d.items = append(d.items, entry{name: title, icon: icon, run: func() { m.execute([]string{"daemon", action}) }})
+	}
 	if on {
-		m.command(d, "Остановить", "daemon", "stop")
-		m.command(d, "Перезапустить", "daemon", "restart")
+		button("Остановить", "■", "stop")
+		button("Перезапустить", "↻", "restart")
 	} else {
-		m.command(d, "Запустить", "daemon", "start")
+		button("Запустить", "▶", "start")
 	}
 	m.toggle(d, "Автозапуск", "autostart")
 	if runtime.GOOS == "darwin" {
