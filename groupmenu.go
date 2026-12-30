@@ -11,14 +11,10 @@ import (
 
 func (m *classic) syncMenu(cfg config, peer string) *column {
 	list := new(column)
-	m.copyRow(list, peer, peer)
 	groups := cfg.groupsFor(peer)
 	maps.DeleteFunc(groups, func(_ string, g syncGroup) bool { return g.Deleted })
 	ids := slices.Sorted(maps.Keys(groups))
 	slices.SortStableFunc(ids, func(a, b string) int { return cmp.Compare(groups[a].Title, groups[b].Title) })
-	if len(ids) > 0 {
-		list.apart = 1
-	}
 	for _, id := range ids {
 		g := groups[id]
 		item := len(list.items)

@@ -74,8 +74,8 @@ func TestClassicNavigation(t *testing.T) {
 	key(tcell.KeyLeft)
 	key(tcell.KeyDown)
 	key(tcell.KeyRight)
-	if len(m.stack) != 4 || m.top().nav != 1 || m.top().current().rightIcon() != "⧉" {
-		t.Fatal("sync address")
+	if len(m.stack) != 4 || m.top().nav != 0 || m.top().current().name != "+" {
+		t.Fatal("empty sync list")
 	}
 	createTestGroup(t, &m)
 	if len(m.stack) != 5 || m.top().nav != 1 || m.top().current().name != "+" {
@@ -310,7 +310,7 @@ func TestSyncList(t *testing.T) {
 			if i%2 != 0 {
 				want = ' '
 			}
-			if r, _, _, _ := screen.GetContent(x, inner); r != want {
+			if r, _, _, _ := screen.GetContent(x, inner); inner > 0 && r != want {
 				t.Fatalf("%s inner column %d: got %q, want %q", menu, i, r, want)
 			}
 			if r, _, _, _ := screen.GetContent(x, 12); r != '─' {
@@ -320,7 +320,10 @@ func TestSyncList(t *testing.T) {
 	}
 	checkDividers("folders", 9)
 	m.back()
-	checkDividers("sync list", 10)
+	if c := m.top(); c.nav != 1 || c.apart != 0 || c.current().name != "Основное" || c.slot(0) != 0 {
+		t.Fatal("expected group first without address or divider")
+	}
+	checkDividers("sync list", 0)
 	m.back()
 	m.back()
 	checkDividers("devices", 10)

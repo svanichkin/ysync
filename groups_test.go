@@ -14,8 +14,8 @@ import (
 
 func createTestGroup(t *testing.T, m *classic) {
 	t.Helper()
-	if m.top().current().rightIcon() != "⧉" {
-		t.Fatal("missing sync address")
+	if m.top().current().key != "new-group" {
+		t.Fatal("expected add group first")
 	}
 	m.top().pos = m.top().nav
 	m.open()
@@ -325,7 +325,7 @@ func TestRemoveGroupMenu(t *testing.T) {
 		t.Fatal("delete timed out")
 	}
 	cfg, err := load(home)
-	if err != nil || len(cfg.Shares["docs"].Devices) != 0 || len(m.stack) != 4 || m.top().nav != 1 {
+	if err != nil || len(cfg.Shares["docs"].Devices) != 0 || len(m.stack) != 4 || m.top().nav != 0 || m.top().current().name != "+" {
 		t.Fatal("removed group still active", err)
 	}
 	if data, err := os.ReadFile(file); err != nil || string(data) != "keep" {
