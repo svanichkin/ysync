@@ -3,15 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/gdamore/tcell/v2"
-	"github.com/rivo/tview"
 	"maps"
-	"os"
-	"os/exec"
 	"runtime"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/gdamore/tcell/v2"
 )
 
 // Commands and the terminal use the same CLI validation and profile locking.
@@ -75,207 +73,273 @@ func overview(home string) string {
 	fmt.Fprintf(&b, "\nСоседи\n%s\n\nСлушатели\n%s\n", strings.Join(c.Peers, "\n"), strings.Join(c.Listen, "\n"))
 	return b.String()
 }
-func interfaceUI(ctx context.Context, home string) error {
-	app := tview.NewApplication().EnableMouse(true).EnablePaste(true)
-	orange := tcell.NewRGBColor(255, 128, 0)
-	cyan := tcell.NewRGBColor(0, 255, 255)
-	list := tview.NewList().ShowSecondaryText(false).SetSelectedTextColor(tcell.ColorBlack).SetSelectedBackgroundColor(cyan)
-	list.SetBorder(true).SetTitle(" Настройки ").SetBorderColor(orange)
-	panel := tview.NewTextView().SetWrap(true).SetWordWrap(true)
-	panel.SetBorder(true).SetBorderPadding(0, 0, 1, 1).SetBorderColor(cyan)
-	header := tview.NewTextView().SetDynamicColors(true)
-	footer := tview.NewTextView().SetTextColor(cyan).SetText(" ↑↓ выбор   Enter открыть   Tab панель   Esc назад   Q выход")
-	hint := tview.NewTextView().SetTextColor(orange)
-	body := tview.NewFlex().AddItem(list, 26, 0, true).AddItem(panel, 0, 1, false)
-	root := tview.NewFlex().SetDirection(tview.FlexRow).AddItem(header, 1, 0, false).AddItem(body, 0, 1, true).AddItem(hint, 2, 0, false).AddItem(footer, 1, 0, false)
-	pages := tview.NewPages().AddPage("main", root, true, true)
-	refresh := func() {
-		on, e := running(home)
-		ds := "остановлен"
-		if on {
-			ds = "работает"
-		}
-		if e != nil {
-			ds = "ошибка"
-		}
-		auto, e := autostart(home, "status")
-		as := "выкл"
-		if auto {
-			as = "вкл"
-		}
-		if e != nil {
-			as = "ошибка"
-		}
-		header.SetText(fmt.Sprintf(" [#ff8000::b]Y S Y N C[-::-]   [aqua]◆[-]  Демон  %s    ·    Автозапуск  %s", ds, as))
+
+type entry struct {
+	name  string
+	child *column
+	field *string
+	run   func()
+}
+type column struct {
+	items []entry
+	pos   int
+}
+
+func (c *column) add(name string, next *column, run func()) {
+	c.items = append(c.items, entry{name: name, child: next, run: run})
+}
+func (c *column) current() entry { return c.items[c.pos] }
+
+type classic struct {
+	home       string
+	stack      []*column
+	hits       []hit
+	shift      int
+	at         time.Time
+	busy, quit bool
+	done       chan string
+	ctx        context.Context
+	cols       int
+}
+
+func (m *classic) top() *column { return m.stack[len(m.stack)-1] }
+func (m *classic) back() {
+	if len(m.stack) > 1 {
+		old := m.top()
+		m.stack = m.stack[:len(m.stack)-1]
+		m.slide(old, -1)
 	}
-	show := func(title, msg string) {
-		refresh()
-		panel.SetTitle(" " + title + " ")
-		panel.SetText(msg).ScrollToBeginning()
+}
+func (m *classic) slide(old *column, dir int) {
+	m.shift = dir * (old.width(m.cols)/2 + 7 + m.top().width(m.cols)/2)
+	m.at = time.Now()
+}
+func (m *classic) push(c *column) {
+	old := m.top()
+	m.stack = append(m.stack, c)
+	m.slide(old, 1)
+}
+func (m *classic) open() {
+	e := m.top().current()
+	switch {
+	case e.child != nil:
+		m.push(e.child)
+	case e.run != nil:
+		e.run()
+	case e.field != nil:
+		m.move(1)
 	}
-	closeForm := func() { pages.RemovePage("form"); app.SetFocus(list) }
-	busy := false
-	perform := func(a menuAction, args []string) {
-		busy = true
-		show(a.title, "Выполняется…")
-		go func() {
-			var msg string
-			var err error
-			switch args[0] {
-			case "daemon":
-				msg, err = control(home, args[1])
-			case "logs":
-				for _, ext := range []string{"out", "err"} {
-					p := logPath(ext)
-					msg += p + "\n"
-					f, e := os.Open(p)
-					if e != nil {
-						msg += e.Error() + "\n"
-						continue
-					}
-					if st, e := f.Stat(); e == nil {
-						buf := make([]byte, 4096)
-						n, _ := f.ReadAt(buf, max(0, st.Size()-4096))
-						msg += string(buf[:n]) + "\n"
-					}
-					f.Close()
-				}
-			default:
-				exe, e := os.Executable()
-				err = e
-				if e == nil {
-					b, e := exec.CommandContext(ctx, exe, append([]string{"-home", home}, args...)...).CombinedOutput()
-					msg = string(b)
-					err = e
-				}
-			}
-			app.QueueUpdateDraw(func() {
-				busy = false
-				if err != nil {
-					msg = fmt.Sprintf("Ошибка · %v\n%s", err, msg)
-				} else if msg == "" {
-					msg = "Готово\n\n" + overview(home)
-				}
-				show(a.title, msg)
-			})
-		}()
+}
+func (m *classic) move(d int) {
+	c := m.top()
+	c.pos = (c.pos + d + len(c.items)) % len(c.items)
+}
+func (m *classic) message(msg string) {
+	c := new(column)
+	for _, line := range strings.Split(strings.TrimSpace(msg), "\n") {
+		for _, part := range wrap(line, max(4, m.cols-10)) {
+			c.add(part, nil, m.back)
+		}
 	}
-	selectItem := func(a menuAction) {
-		if busy {
-			return
-		}
-		switch a.cmd {
-		case "quit":
-			app.Stop()
-			return
-		case "":
-			show("Обзор", overview(home))
-			return
-		}
-		args := strings.Fields(a.cmd)
-		toggle := a.cmd == "autostart" || a.cmd == "finder"
-		if toggle {
-			setting := autostart
-			if a.cmd == "finder" {
-				setting = finderSetting
+	c.add("<", nil, m.back)
+	m.push(c)
+}
+func (m *classic) execute(args []string) {
+	m.busy = true
+	go func() { m.done <- runMenu(m.ctx, m.home, args) }()
+}
+func (m *classic) action(a menuAction) entry {
+	e := entry{name: a.title}
+	args := strings.Fields(a.cmd)
+	if a.cmd == "" {
+		e.run = func() { m.message(overview(m.home)) }
+		return e
+	}
+	if a.cmd == "quit" {
+		e.run = func() { m.quit = true }
+		return e
+	}
+	if len(a.fields) == 0 && a.cmd != "finder" && a.cmd != "autostart" {
+		e.run = func() { m.execute(args) }
+		return e
+	}
+	c := new(column)
+	e.child = c
+	if len(a.fields) == 0 {
+		for _, op := range []string{"enable", "disable"} {
+			name := "Включить"
+			if op == "disable" {
+				name = "Выключить"
 			}
-			enabled, e := setting(home, "status")
-			if e != nil {
-				show(a.title, e.Error())
-				return
-			}
-			if enabled {
-				args = append(args, "disable")
-			} else {
-				args = append(args, "enable")
-			}
+			c.add(name, nil, func() { m.execute([]string{a.cmd, op}) })
 		}
-		if len(a.fields) == 0 && !toggle {
-			perform(a, args)
-			return
+	} else {
+		values := make([]string, len(a.fields))
+		for i, name := range a.fields {
+			c.items = append(c.items, entry{name: name, field: &values[i]})
 		}
-		form := tview.NewForm().SetLabelColor(cyan).SetFieldBackgroundColor(tcell.ColorDarkSlateGray).SetButtonBackgroundColor(orange).SetButtonTextColor(tcell.ColorBlack)
-		form.SetBorder(true).SetTitle(" " + a.title + " ").SetBorderColor(cyan)
-		for _, label := range a.fields {
-			form.AddInputField(label+" ", "", 0, nil, nil)
-		}
-		submit := "Применить"
-		if toggle {
-			submit = "Включить"
-			if args[1] == "disable" {
-				submit = "Выключить"
-			}
-		}
-		form.AddButton(submit, func() {
-			for i, label := range a.fields {
-				v := form.GetFormItem(i).(*tview.InputField).GetText()
-				if v == "" && label == "Ветка" {
+		c.add("Применить", nil, func() {
+			cmd := slices.Clone(args)
+			for i, v := range values {
+				if v == "" && a.fields[i] == "Ветка" {
 					continue
 				}
 				if strings.TrimSpace(v) == "" {
-					form.SetFocus(i)
+					c.pos = i
 					return
 				}
-				args = append(args, v)
+				cmd = append(cmd, v)
 			}
-			closeForm()
-			perform(a, args)
-		}).AddButton("Отмена", closeForm).SetCancelFunc(closeForm)
-		modal := tview.NewFlex().SetDirection(tview.FlexRow).AddItem(nil, 0, 1, false).AddItem(form, 6+2*len(a.fields), 0, true).AddItem(nil, 0, 1, false)
-		pages.AddPage("form", tview.NewFlex().AddItem(nil, 0, 1, false).AddItem(modal, 0, 10, true).AddItem(nil, 0, 1, false), true, true)
-		app.SetFocus(form)
+			m.execute(cmd)
+		})
 	}
-	var visible []menuAction
+	c.add("<", nil, m.back)
+	return e
+}
+func (m *classic) init() {
+	root := new(column)
+	m.stack = []*column{root}
+	m.done = make(chan string, 1)
+	groups := map[string]*column{}
 	for _, a := range actions {
 		if a.cmd == "finder" && runtime.GOOS != "darwin" {
 			continue
 		}
-		visible = append(visible, a)
-		list.AddItem(a.title, "", 0, func() { selectItem(a) })
+		group := ""
+		switch strings.Split(a.cmd, " ")[0] {
+		case "", "init":
+			group = "Профиль"
+		case "daemon", "autostart", "logs":
+			group = "Демон"
+		case "share", "only", "include", "exclude", "status", "finder":
+			group = "Папки"
+		case "peer", "device", "listen":
+			group = "Устройства"
+		case "policy", "resolve", "conflicts":
+			group = "Конфликты"
+		}
+		c := root
+		if group != "" {
+			if groups[group] == nil {
+				groups[group] = new(column)
+				root.add(group, groups[group], nil)
+			}
+			c = groups[group]
+		}
+		c.items = append(c.items, m.action(a))
 	}
-	list.SetChangedFunc(func(i int, _ string, _ string, _ rune) { hint.SetText(" " + visible[i].hint) })
-	list.SetCurrentItem(0)
-	app.SetInputCapture(func(ev *tcell.EventKey) *tcell.EventKey {
-		if name, _ := pages.GetFrontPage(); name != "main" {
-			return ev
+	for _, c := range groups {
+		c.add("<", nil, m.back)
+	}
+}
+func (m *classic) key(k *tcell.EventKey) {
+	f := m.top().current().field
+	switch k.Key() {
+	case tcell.KeyCtrlC:
+		m.quit = true
+	case tcell.KeyUp, tcell.KeyBacktab:
+		m.move(-1)
+	case tcell.KeyDown, tcell.KeyTab:
+		m.move(1)
+	case tcell.KeyEsc, tcell.KeyLeft:
+		m.back()
+	case tcell.KeyRight:
+		if f == nil {
+			m.open()
 		}
-		switch {
-		case ev.Key() == tcell.KeyTab:
-			if list.HasFocus() {
-				app.SetFocus(panel)
-			} else {
-				app.SetFocus(list)
-			}
-			return nil
-		case ev.Key() == tcell.KeyEsc:
-			app.SetFocus(list)
-			show("Обзор", overview(home))
-			return nil
-		case ev.Rune() == 'q' || ev.Rune() == 'Q':
-			if !busy {
-				app.Stop()
-			}
-			return nil
+	case tcell.KeyEnter:
+		m.open()
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		if f == nil {
+			m.back()
+		} else if r := []rune(*f); len(r) > 0 {
+			*f = string(r[:len(r)-1])
 		}
-		return ev
-	})
-	show("Обзор", overview(home))
-	uiCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	go func() {
-		tick := time.NewTicker(3 * time.Second)
-		defer tick.Stop()
-		for {
-			select {
-			case <-uiCtx.Done():
-				if ctx.Err() != nil {
-					app.Stop()
+	case tcell.KeyRune:
+		if f != nil {
+			*f += string(k.Rune())
+		} else if k.Rune() == 'q' || k.Rune() == 'Q' {
+			m.quit = true
+		}
+	}
+}
+
+func interfaceUI(ctx context.Context, home string) error {
+	s, err := tcell.NewScreen()
+	if err != nil {
+		return err
+	}
+	if err = s.Init(); err != nil {
+		return err
+	}
+	defer s.Fini()
+	s.EnableMouse(tcell.MouseButtonEvents)
+	s.EnablePaste()
+	m := classic{ctx: ctx, home: home}
+	m.init()
+	events := make(chan tcell.Event, 16)
+	stop := make(chan struct{})
+	defer close(stop)
+	go s.ChannelEvents(events, stop)
+	tick := time.NewTicker(time.Second / 60)
+	defer tick.Stop()
+	refresh := time.NewTicker(3 * time.Second)
+	defer refresh.Stop()
+	status := m.status()
+	paste := false
+	for !m.quit {
+		m.draw(s, status)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case msg := <-m.done:
+			m.busy = false
+			status = m.status()
+			m.message(msg)
+		case <-refresh.C:
+			status = m.status()
+		case <-tick.C:
+			if m.shift == 0 {
+				tick.Stop()
+			}
+		case ev, ok := <-events:
+			if !ok {
+				return nil
+			}
+			switch v := ev.(type) {
+			case *tcell.EventPaste:
+				paste = v.Start()
+			case *tcell.EventKey:
+				if !m.busy && (!paste || v.Key() == tcell.KeyRune && m.top().current().field != nil) {
+					m.key(v)
 				}
-				return
-			case <-tick.C:
-				app.QueueUpdateDraw(refresh)
+			case *tcell.EventMouse:
+				if !m.busy {
+					m.mouse(v)
+				}
+			case *tcell.EventResize:
+				s.Sync()
 			}
 		}
-	}()
-	return app.SetRoot(pages, true).SetFocus(list).Run()
+		if m.shift != 0 {
+			tick.Reset(time.Second / 60)
+		}
+	}
+	return nil
+}
+func (m *classic) status() string {
+	state := func(on bool, err error) string {
+		if err != nil {
+			return "?"
+		}
+		if on {
+			return "вкл"
+		}
+		return "выкл"
+	}
+	text := "ysync   Демон " + state(running(m.home)) + "   Автозапуск " + state(autostart(m.home, "status"))
+	if runtime.GOOS == "darwin" {
+		text += "   Finder " + state(finderSetting(m.home, "status"))
+	}
+	return text
 }

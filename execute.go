@@ -1,0 +1,48 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+)
+
+// runMenu executes a menu command and returns the text to display.
+func runMenu(ctx context.Context, home string, args []string) string {
+	var msg string
+	var err error
+	switch args[0] {
+	case "daemon":
+		msg, err = control(home, args[1])
+	case "logs":
+		for _, ext := range []string{"out", "err"} {
+			p := logPath(ext)
+			msg += p + "\n"
+			f, e := os.Open(p)
+			if e != nil {
+				msg += e.Error() + "\n"
+				continue
+			}
+			if st, e := f.Stat(); e == nil {
+				buf := make([]byte, 4096)
+				n, _ := f.ReadAt(buf, max(0, st.Size()-4096))
+				msg += string(buf[:n]) + "\n"
+			}
+			f.Close()
+		}
+	default:
+		exe, e := os.Executable()
+		err = e
+		if e == nil {
+			b, e := exec.CommandContext(ctx, exe, append([]string{"-home", home}, args...)...).CombinedOutput()
+			msg = string(b)
+			err = e
+		}
+	}
+	if err != nil {
+		msg = fmt.Sprintf("Ошибка · %v\n%s", err, msg)
+	} else if msg == "" {
+		msg = "Готово\n\n" + overview(home)
+	}
+	return msg
+}
