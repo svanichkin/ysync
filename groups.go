@@ -350,7 +350,7 @@ func (c *config) grantDefault(peer, self string, s *share) {
 	id := newSyncID()
 	title := filepath.Base(s.Path)
 	if !validTitle(title) {
-		title = "Основное"
+		title = tr("Main")
 	}
 	groups[id] = syncGroup{Title: title, Revision: 1, Writer: self}
 	if s.Groups == nil {

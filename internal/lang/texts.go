@@ -1,3 +1,4 @@
+// Adapted from github.com/svanichkin/say/lang (AGPL-3.0-only).
 package lang
 
 import (
@@ -111,9 +112,8 @@ func Match(tag string) string {
 	switch base {
 	case "zh":
 		if strings.Contains(t, "hant") || slices.Contains([]string{"tw", "hk", "mo"}, region) {
-			return "zh-Hant"
+			base = "zh-Hant"
 		}
-		return "zh"
 	case "no", "nn":
 		base = "nb"
 	}

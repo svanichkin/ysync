@@ -182,7 +182,7 @@ func TestDeviceFolders(t *testing.T) {
 	}
 	pick("media")
 	if m.top().nav != 2 || m.top().items[1].key != "archive" || m.top().current().key != "folder-path" {
-		t.Fatal("expected only the folder path")
+		t.Fatal("expected folder path and history")
 	}
 	m.back()
 	m.back()

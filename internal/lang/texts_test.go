@@ -19,7 +19,7 @@ func TestTranslations(t *testing.T) {
 }
 func TestPreferences(t *testing.T) {
 	defer Set("en")
-	SetLanguages("unknown,ru_RU.UTF-8,en-US")
+	SetLanguages("unknown,zh-TW,ru_RU.UTF-8,en-US")
 	if Language() != "ru" {
 		t.Fatal(Language())
 	}
