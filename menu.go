@@ -86,9 +86,10 @@ func (m *classic) init() {
 	m.sub(root, "Демон", d)
 	root.items[len(root.items)-1].key = "daemon"
 	folders := new(column)
+	perFolder := new(column)
 	exclusions := new(column)
 	for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
-		m.folderMenu(folders, name, cfg.Shares[name], cfg.Rules)
+		m.folderMenu(folders, perFolder, name, cfg.Shares[name], cfg.Rules)
 		m.exclusionMenu(exclusions, name, cfg.Shares[name], "")
 	}
 	m.navigation(folders, false, entry{name: "+", tone: [3]int{40, 200, 70}, run: m.chooseFolder})
@@ -111,7 +112,7 @@ func (m *classic) init() {
 		m.sub(net, group.name, c)
 	}
 	settings := new(column)
-	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil), nil)
+	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
 	profile := new(column)
 	m.copyRow(profile, shortPath(m.home), m.home)
 	profile.add("Папки", folders, nil)
@@ -128,7 +129,7 @@ func (m *classic) init() {
 	}
 	m.navigation(root, true)
 }
-func (m *classic) folderMenu(parent *column, name string, s share, general folder.Rules) {
+func (m *classic) folderMenu(parent, perFolder *column, name string, s share, general folder.Rules) {
 	c := new(column)
 	c.add(shortPath(s.Path), nil, func() { m.message(s.Path) })
 	policies := new(column)
@@ -139,13 +140,16 @@ func (m *classic) folderMenu(parent *column, name string, s share, general folde
 	} else {
 		policies.items[0].confirm = "✓"
 	}
-	own := m.rulesMenu(name, general, local)
+	own := m.rulesMenu(name, general, local, nil)
 	policies.add("Свои правила", own, nil)
 	if len(local) > 0 {
 		policies.items[1].indicator(true, nil)
 		policies.pos = 1
 	}
-	m.sub(c, "Конфликты", policies)
+	m.sub(perFolder, filepath.Base(s.Path), policies)
+	perFolder.items[len(perFolder.items)-1].key = "share:" + name
+	m.command(c, "Конфликты", "conflicts", name)
+	c.items[len(c.items)-1].icon = ">"
 	m.navigation(c, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
 		m.execute([]string{"unshare", name, s.Path})
 	}})
@@ -187,24 +191,40 @@ func (m *classic) finish(r menuResult) {
 		}
 		m.message(r.text)
 		return
+	case "resolve":
+		list := m.stack[len(m.stack)-2]
+		m.stack = m.stack[:len(m.stack)-2]
+		m.execute(list.conflictQuery)
+		return
 	case "conflicts":
 		if r.text == "" {
 			m.message("Нет конфликтов")
 			return
 		}
-		c := new(column)
+		c := &column{conflictQuery: r.args}
 		for _, line := range strings.Split(r.text, "\n") {
 			var name, id, path, earlier string
 			if _, err := fmt.Sscanf(line, "%s %s %q earlier=%q", &name, &id, &path, &earlier); err != nil {
 				m.message(r.text)
 				return
 			}
+			label := name + "/" + clean(path)
+			if len(r.args) == 2 {
+				if name != r.args[1] {
+					continue
+				}
+				label = clean(path)
+			}
 			choice := new(column)
 			choice.add("Показать пути", nil, func() { m.message(path + "\n" + earlier) })
 			for _, a := range [][2]string{{"both", "Сохранить обе"}, {"earlier", "Оставить раннюю"}, {"later", "Оставить позднюю"}} {
 				m.command(choice, a[1], "resolve", name, id, a[0])
 			}
-			m.sub(c, name+"/"+clean(path), choice)
+			m.sub(c, label, choice)
+		}
+		if len(c.items) == 0 {
+			m.message("Нет конфликтов")
+			return
 		}
 		m.navigation(c, false)
 		m.push(c)

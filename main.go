@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"golang.org/x/term"
+	"io"
 	"log"
 	"maps"
 	"os"
@@ -52,7 +53,7 @@ const help = `ysync [-home DIR] COMMAND
   start                           run continuously until interrupted
   sync                            scan and exchange once with running peers
   status                          scan and show local status and last receipts
-  conflicts                       list pending conflicts
+  conflicts [NAME]                list pending conflicts
   resolve NAME ID later|earlier|both
   history                         list recorded changes
   verify                          verify stored data and journal
@@ -105,9 +106,9 @@ func main() {
 }
 
 func execute(ctx context.Context, home string, args []string) error {
-	return command(ctx, home, args, nil, nil)
+	return command(ctx, home, args, os.Stdout, nil, nil)
 }
-func command(ctx context.Context, home string, args []string, snapshot *config, ready func() error) (err error) {
+func command(ctx context.Context, home string, args []string, out io.Writer, snapshot *config, ready func() error) (err error) {
 	if len(args) == 0 || args[0] == "help" {
 		fmt.Println(help)
 		return nil
@@ -282,7 +283,11 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 		if len(a) != 3 {
 			return usage(cmd)
 		}
-	case "start", "sync", "status", "verify", "conflicts":
+	case "conflicts":
+		if len(a) > 1 {
+			return usage(cmd)
+		}
+	case "start", "sync", "status", "verify":
 		if len(a) != 0 {
 			return usage(cmd)
 		}
@@ -306,6 +311,12 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 		}
 	}
 	names := slices.Sorted(maps.Keys(c.Shares))
+	if cmd == "resolve" || cmd == "conflicts" && len(a) == 1 {
+		if _, ok := c.Shares[a[0]]; !ok {
+			return fmt.Errorf("unknown folder %q", a[0])
+		}
+		names = []string{a[0]}
+	}
 	for _, name := range names {
 		s := c.Shares[name]
 		opts, e := s.options(5*time.Second, c.Rules, handlers)
@@ -357,7 +368,7 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 		for _, x := range conflicts {
 			id := fmt.Sprintf("%x", sha256.Sum256([]byte(x.Earlier)))[:24]
 			if cmd == "conflicts" {
-				fmt.Printf("%s %s %q earlier=%q\n", name, id, x.Path, x.Earlier)
+				fmt.Fprintf(out, "%s %s %q earlier=%q\n", name, id, x.Path, x.Earlier)
 				continue
 			}
 			if name == a[0] && id == a[1] {

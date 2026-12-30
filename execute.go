@@ -12,7 +12,11 @@ func runMenu(ctx context.Context, home string, args []string) menuResult {
 	var msg string
 	var err error
 	switch args[0] {
-	case "device", "share", "unshare", "rule", "exclude", "unexclude":
+	case "conflicts":
+		var b strings.Builder
+		err = command(ctx, home, args, &b, nil, nil)
+		msg = b.String()
+	case "resolve", "device", "share", "unshare", "rule", "exclude", "unexclude":
 		err = execute(ctx, home, args)
 	case "daemon":
 		msg, err = control(home, args[1])

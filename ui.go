@@ -19,13 +19,14 @@ type entry struct {
 	run             func()
 }
 type column struct {
-	apart    int
-	browser  *folderBrowser
-	path     string
-	minWidth int
-	items    []entry
-	pos      int
-	nav      int
+	conflictQuery []string
+	apart         int
+	browser       *folderBrowser
+	path          string
+	minWidth      int
+	items         []entry
+	pos           int
+	nav           int
 }
 
 func (c *column) add(name string, next *column, run func()) {

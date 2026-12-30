@@ -160,7 +160,7 @@ func startSession(ctx context.Context, home string, c *config, info *log.Logger,
 	run, cancel := context.WithCancel(ctx)
 	result := make(chan error, 1)
 	go func() {
-		err := command(run, home, []string{"start"}, c, func() error {
+		err := command(run, home, []string{"start"}, os.Stdout, c, func() error {
 			if err := publish(false); err != nil {
 				return err
 			}

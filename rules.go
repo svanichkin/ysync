@@ -67,7 +67,7 @@ var typeNames = [][2]string{
 	{"document", "Документы"}, {"archive", "Архивы"}, {"other", "Прочие"}, {"default", "По умолчанию"},
 }
 
-func (m *classic) rulesMenu(scope string, general, local folder.Rules) *column {
+func (m *classic) rulesMenu(scope string, general, local folder.Rules, perFolder *column) *column {
 	c := new(column)
 	active := local
 	if scope == "@" {
@@ -148,6 +148,9 @@ func (m *classic) rulesMenu(scope string, general, local folder.Rules) *column {
 		if strings.HasPrefix(k, "*.") {
 			c.add(k, choicesFor(k, nil), nil)
 		}
+	}
+	if perFolder != nil && len(perFolder.items) > 0 {
+		m.sub(c, "По папкам", perFolder)
 	}
 	create := choicesFor("", new(string))
 	m.navigation(c, false, entry{name: "+", tone: [3]int{40, 200, 70}, child: create})
