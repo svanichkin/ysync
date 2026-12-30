@@ -17,7 +17,7 @@ func TestClassicNavigation(t *testing.T) {
 	m.init()
 	key := func(k tcell.Key) { m.key(tcell.NewEventKey(k, 0, 0)) }
 	s.SetSize(96, 24)
-	m.draw(s, "ysync")
+	m.draw(s)
 	for i, e := range m.top().items {
 		if e.name == "Демон" {
 			m.top().pos = i
@@ -25,7 +25,7 @@ func TestClassicNavigation(t *testing.T) {
 	}
 	key(tcell.KeyRight)
 	m.shift = 0
-	m.draw(s, "ysync")
+	m.draw(s)
 	var row strings.Builder
 	for x := range 96 {
 		r, _, _, _ := s.GetContent(x, 11)
@@ -55,7 +55,7 @@ func TestClassicNavigation(t *testing.T) {
 	for _, w := range []int{8, 12, 32, 96} {
 		s.SetSize(w, 12)
 		m.shift = 0
-		m.draw(s, "ysync")
+		m.draw(s)
 	}
 	if m.quit || *m.top().current().field != path {
 		t.Fatal("path changed")
@@ -63,5 +63,58 @@ func TestClassicNavigation(t *testing.T) {
 	key(tcell.KeyEsc)
 	if len(m.stack) != 2 {
 		t.Fatal("back")
+	}
+}
+
+func TestClassicMarksAndClose(t *testing.T) {
+	m := classic{home: t.TempDir()}
+	m.init()
+	m.refresh()
+	root := m.top()
+	if root.nav != len(root.items)-1 || root.items[root.nav].name != "x" {
+		t.Fatal("root footer")
+	}
+	var daemon *entry
+	for i := range root.items {
+		if root.items[i].key == "daemon" {
+			daemon = &root.items[i]
+		}
+	}
+	if daemon == nil || daemon.label() != "● Демон" || daemon.tone != [3]int{230, 40, 40} {
+		t.Fatal("offline indicator")
+	}
+	lock, err := daemonLock(m.home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	m.refresh()
+	if daemon.tone != [3]int{40, 200, 70} {
+		t.Fatal("online indicator")
+	}
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(96, 24)
+	m.draw(s)
+	for _, y := range []int{1, 22} {
+		for x := 1; x < 95; x++ {
+			r, _, _, _ := s.GetContent(x, y)
+			if r != ' ' {
+				t.Fatalf("unexpected strip %q", r)
+			}
+		}
+	}
+	c := daemon.child
+	if c.items[c.nav].name != "<" || c.items[c.nav+1].name != "x" {
+		t.Fatal("submenu footer")
+	}
+	m.push(c)
+	c.pos = c.nav + 1
+	m.open()
+	if !m.quit {
+		t.Fatal("close")
 	}
 }

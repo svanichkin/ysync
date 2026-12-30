@@ -75,6 +75,9 @@ func (h *hudCanvas) text(x, y int, s string, fg, bg [3]int) {
 	}
 }
 func (e entry) label() string {
+	if e.mark != "" {
+		return e.mark + " " + e.name
+	}
 	if e.field != nil {
 		return e.name + "  " + *e.field
 	}
@@ -92,7 +95,7 @@ func (c *column) width(cols int) int {
 		}
 		w = max(w, n)
 	}
-	return min(w, max(3, cols-8))
+	return min(w|1, max(3, cols-8))
 }
 func (m *classic) mouse(v *tcell.EventMouse) {
 	switch v.Buttons() {
@@ -122,7 +125,7 @@ func (m *classic) mouse(v *tcell.EventMouse) {
 		}
 	}
 }
-func (m *classic) draw(s tcell.Screen, status string) {
+func (m *classic) draw(s tcell.Screen) {
 	w, h := s.Size()
 	m.cols = w
 	cv := hudCanvas{s, w, h, false}
@@ -149,10 +152,19 @@ func (m *classic) draw(s tcell.Screen, status string) {
 		if i == level {
 			color = accent
 		}
-		top := mid - c.pos
-		frameLinesOf(seed+uint64(i)+1, false, false).draw(&cv, top-1, l-2, width+4, len(c.items)+2, color)
+		top := mid - c.slot(c.pos)
+		frame := frameLinesOf(seed+uint64(i)+1, false, false)
+		height := len(c.items) + 1
+		frame.draw(&cv, top-1, l-2, width+4, height+2, color)
+		divider := top + c.nav
+		if divider >= 2 && divider < h-2 {
+			at := (float64(c.nav) + 0.5) / float64(height)
+			cv.set(divider, l-2, leftTs[frame.weight(3, at)], color)
+			cv.text(l-1, divider, strings.Repeat("─", width+2), color, [3]int{})
+			cv.set(divider, l+width+1, rightTs[frame.weight(1, at)], color)
+		}
 		for j, e := range c.items {
-			y := top + j
+			y := top + c.slot(j)
 			if y < 2 || y >= h-2 {
 				continue
 			}
@@ -166,6 +178,12 @@ func (m *classic) draw(s tcell.Screen, status string) {
 				fg = normal
 				if i == level {
 					fg = [3]int{}
+					if e.tone != [3]int{} {
+						bg = e.tone
+						if bg[1] < 100 {
+							fg = normal
+						}
+					}
 				}
 				cv.text(l-1, y, strings.Repeat(" ", width+2), fg, bg)
 			}
@@ -192,6 +210,15 @@ func (m *classic) draw(s tcell.Screen, status string) {
 				cv.text(l+width-1, y, ">", fg, bg)
 			}
 			cv.text(x, y, label, fg, bg)
+			if e.tone != [3]int{} {
+				mark := e.mark
+				if mark == "" {
+					mark = e.name
+				}
+				if j != c.pos || i != level {
+					cv.text(x, y, mark, e.tone, bg)
+				}
+			}
 		}
 	}
 	cur := m.top()
@@ -207,20 +234,7 @@ func (m *classic) draw(s tcell.Screen, status string) {
 		left -= m.stack[i].width(w) + 7
 		draw(m.stack[i], left, i)
 	}
-	hint := "↑ ↓   выбор    → Enter   открыть    ← Esc   назад    Q   выход"
-	for _, a := range actions {
-		if a.title == cur.current().name && cur.current().child == nil {
-			hint = a.hint
-		}
-		if level > 0 && a.title == m.stack[level-1].current().name && cur.current().field != nil {
-			hint = a.hint
-		}
-	}
 	if m.busy {
-		hint = "Выполняется…"
-	}
-	for y, line := range map[int]string{1: status, h - 2: hint} {
-		line = wrap(line, w-2)[0]
-		cv.text((w-uniseg.StringWidth(line))/2, y, line, normal, [3]int{})
+		cv.text(w/2-1, h-2, "…", normal, [3]int{})
 	}
 }

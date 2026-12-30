@@ -14,35 +14,34 @@ import (
 
 // Commands and the terminal use the same CLI validation and profile locking.
 type menuAction struct {
-	title, hint, cmd string
-	fields           []string
+	title, cmd string
+	fields     []string
 }
 
 var actions = []menuAction{
-	{"Обзор", "Профиль, подключения и папки", "", nil},
-	{"Создать профиль", "Создаёт ключ на этом устройстве. Начните здесь.", "init", nil},
-	{"Запустить", "Запустить в фоне. Меню можно закрыть.", "daemon start", nil},
-	{"Остановить", "Остановите перед изменением настроек.", "daemon stop", nil},
-	{"Перезапустить", "Применить настройки после перезапуска.", "daemon restart", nil},
-	{"Автозапуск", "Изменить запуск при следующем входе в ОС.", "autostart", nil},
-	{"Значки Finder", "Для macOS. Откройте Ysync Finder.app и разрешите расширение Finder.", "finder", nil},
-	{"Добавить папку", "Одинаковое имя на всех устройствах. Ветка необязательна.", "share", []string{"Имя", "Каталог", "Ветка"}},
-	{"Подписка", "Заменить выборку одной веткой. Пусто — всё, кроме исключений.", "only", []string{"Имя", "Ветка"}},
-	{"Включить путь", "Путь от корня, например media/photos.", "include", []string{"Имя", "Путь"}},
-	{"Исключить путь", "Локальные копии останутся на диске.", "exclude", []string{"Имя", "Путь"}},
-	{"Политика конфликта", "auto, ask, both или newest. Задайте одинаково на всех узлах.", "policy", []string{"Имя", "Режим"}},
-	{"Устройства", "Список доверенных адресов.", "device list", nil},
-	{"Доверять устройству", "Добавьте адрес второго устройства. Оно получит доступ ко всем коллекциям.", "device add", []string{"IPv6"}},
-	{"Забыть устройство", "Введите адрес для удаления из доверенных.", "device remove", []string{"IPv6"}},
-	{"Подключиться", "Сетевой сосед, например tcp://192.168.1.20:9200", "peer add", []string{"URI"}},
-	{"Убрать соседа", "Удалить URI из списка подключений.", "peer remove", []string{"URI"}},
-	{"Слушать адрес", "Например tcp://192.168.1.20:9200", "listen add", []string{"URI"}},
-	{"Убрать слушатель", "Удалить локальный URI.", "listen remove", []string{"URI"}},
-	{"Состояние папок", "Сканирование и последние подтверждения.", "status", nil},
-	{"Конфликты", "Список нерешённых конфликтов и их ID.", "conflicts", nil},
-	{"Разрешить конфликт", "Выберите later, earlier или both.", "resolve", []string{"Имя", "ID", "Ответ"}},
-	{"Журналы", "Последние сообщения службы и ошибок.", "logs", nil},
-	{"Выход", "Закрыть меню, оставив службу в прежнем состоянии.", "quit", nil},
+	{"Обзор", "", nil},
+	{"Создать профиль", "init", nil},
+	{"Запустить", "daemon start", nil},
+	{"Остановить", "daemon stop", nil},
+	{"Перезапустить", "daemon restart", nil},
+	{"Автозапуск", "autostart", nil},
+	{"Значки Finder", "finder", nil},
+	{"Добавить папку", "share", []string{"Имя", "Каталог", "Ветка"}},
+	{"Подписка", "only", []string{"Имя", "Ветка"}},
+	{"Включить путь", "include", []string{"Имя", "Путь"}},
+	{"Исключить путь", "exclude", []string{"Имя", "Путь"}},
+	{"Политика конфликта", "policy", []string{"Имя", "Режим"}},
+	{"Устройства", "device list", nil},
+	{"Доверять устройству", "device add", []string{"IPv6"}},
+	{"Забыть устройство", "device remove", []string{"IPv6"}},
+	{"Подключиться", "peer add", []string{"URI"}},
+	{"Убрать соседа", "peer remove", []string{"URI"}},
+	{"Слушать адрес", "listen add", []string{"URI"}},
+	{"Убрать слушатель", "listen remove", []string{"URI"}},
+	{"Состояние папок", "status", nil},
+	{"Конфликты", "conflicts", nil},
+	{"Разрешить конфликт", "resolve", []string{"Имя", "ID", "Ответ"}},
+	{"Журналы", "logs", nil},
 }
 
 func overview(home string) string {
@@ -75,14 +74,17 @@ func overview(home string) string {
 }
 
 type entry struct {
-	name  string
-	child *column
-	field *string
-	run   func()
+	name      string
+	key, mark string
+	tone      [3]int
+	child     *column
+	field     *string
+	run       func()
 }
 type column struct {
 	items []entry
 	pos   int
+	nav   int
 }
 
 func (c *column) add(name string, next *column, run func()) {
@@ -141,7 +143,7 @@ func (m *classic) message(msg string) {
 			c.add(part, nil, m.back)
 		}
 	}
-	c.add("<", nil, m.back)
+	m.navigation(c, false)
 	m.push(c)
 }
 func (m *classic) execute(args []string) {
@@ -149,14 +151,10 @@ func (m *classic) execute(args []string) {
 	go func() { m.done <- runMenu(m.ctx, m.home, args) }()
 }
 func (m *classic) action(a menuAction) entry {
-	e := entry{name: a.title}
+	e := entry{name: a.title, key: a.cmd}
 	args := strings.Fields(a.cmd)
 	if a.cmd == "" {
 		e.run = func() { m.message(overview(m.home)) }
-		return e
-	}
-	if a.cmd == "quit" {
-		e.run = func() { m.quit = true }
 		return e
 	}
 	if len(a.fields) == 0 && a.cmd != "finder" && a.cmd != "autostart" {
@@ -193,7 +191,7 @@ func (m *classic) action(a menuAction) entry {
 			m.execute(cmd)
 		})
 	}
-	c.add("<", nil, m.back)
+	m.navigation(c, false)
 	return e
 }
 func (m *classic) init() {
@@ -223,13 +221,17 @@ func (m *classic) init() {
 			if groups[group] == nil {
 				groups[group] = new(column)
 				root.add(group, groups[group], nil)
+				if group == "Демон" {
+					root.items[len(root.items)-1].key = "daemon"
+				}
 			}
 			c = groups[group]
 		}
 		c.items = append(c.items, m.action(a))
 	}
+	m.navigation(root, true)
 	for _, c := range groups {
-		c.add("<", nil, m.back)
+		m.navigation(c, false)
 	}
 }
 func (m *classic) key(k *tcell.EventKey) {
@@ -285,19 +287,19 @@ func interfaceUI(ctx context.Context, home string) error {
 	defer tick.Stop()
 	refresh := time.NewTicker(3 * time.Second)
 	defer refresh.Stop()
-	status := m.status()
+	m.refresh()
 	paste := false
 	for !m.quit {
-		m.draw(s, status)
+		m.draw(s)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case msg := <-m.done:
 			m.busy = false
-			status = m.status()
+			m.refresh()
 			m.message(msg)
 		case <-refresh.C:
-			status = m.status()
+			m.refresh()
 		case <-tick.C:
 			if m.shift == 0 {
 				tick.Stop()
@@ -327,19 +329,55 @@ func interfaceUI(ctx context.Context, home string) error {
 	}
 	return nil
 }
-func (m *classic) status() string {
-	state := func(on bool, err error) string {
-		if err != nil {
-			return "?"
-		}
-		if on {
-			return "вкл"
-		}
-		return "выкл"
+
+func (m *classic) navigation(c *column, root bool) {
+	c.nav = len(c.items)
+	if !root {
+		c.add("<", nil, m.back)
 	}
-	text := "ysync   Демон " + state(running(m.home)) + "   Автозапуск " + state(autostart(m.home, "status"))
-	if runtime.GOOS == "darwin" {
-		text += "   Finder " + state(finderSetting(m.home, "status"))
+	c.add("x", nil, func() { m.quit = true })
+	c.items[len(c.items)-1].tone = [3]int{245, 140, 30}
+}
+func (c *column) slot(i int) int {
+	if i >= c.nav {
+		return i + 1
 	}
-	return text
+	return i
+}
+func (e *entry) indicator(on bool, err error) {
+	e.mark = "●"
+	switch {
+	case err != nil:
+		e.tone = [3]int{128, 128, 128}
+	case on:
+		e.tone = [3]int{40, 200, 70}
+		if e.key != "daemon" {
+			e.mark = "✓"
+		}
+	default:
+		e.tone = [3]int{230, 40, 40}
+		if e.key != "daemon" {
+			e.mark = "x"
+		}
+	}
+}
+func (m *classic) refresh() {
+	var visit func(*column)
+	visit = func(c *column) {
+		for i := range c.items {
+			e := &c.items[i]
+			switch e.key {
+			case "daemon":
+				e.indicator(running(m.home))
+			case "autostart":
+				e.indicator(autostart(m.home, "status"))
+			case "finder":
+				e.indicator(finderSetting(m.home, "status"))
+			}
+			if e.child != nil {
+				visit(e.child)
+			}
+		}
+	}
+	visit(m.stack[0])
 }
