@@ -22,7 +22,7 @@ func (m *classic) chooseFolder() {
 		m.message(err.Error())
 		return
 	}
-	m.startBrowser(dir, m.confirmFolder)
+	m.startBrowser(dir, m.addFolder)
 }
 
 func suggestedID(dir string) string {
@@ -34,36 +34,11 @@ func suggestedID(dir string) string {
 	return fmt.Sprintf("folder-%x", sum[:6])
 }
 
-func (m *classic) confirmFolder(dir string) {
-	id := suggestedID(dir)
-	c := new(column)
-	c.add(shortPath(dir), nil, func() {
-		m.browseFrom(filepath.Dir(dir), dir, func(next string) {
-			if id == suggestedID(dir) {
-				id = suggestedID(next)
-			}
-			dir = next
-			c.items[0].name = shortPath(next)
-			c.pos = 0
-		})
-	})
-	c.items[0].icon = ">"
-	c.items = append(c.items, entry{name: "ID на устройствах", key: "shareID", field: &id})
-	c.add("Синхронизировать", nil, func() {
-		if !validName.MatchString(id) {
-			m.message("ID · 1–64 символа, латиница, цифры, - или _")
-			return
-		}
-		m.execute([]string{"share", id, dir})
-	})
-	c.pos = 2
-	m.navigation(c, false)
-	c.items[c.nav+1].run = m.back
-	m.push(c)
+func (m *classic) addFolder(dir string) {
+	m.execute([]string{"share", suggestedID(dir), dir})
 }
 
-// A chooser owns its columns for one visit, like Say's browseTo.
-// Selection is a draft. Leaving the chooser never starts synchronization.
+// Only the last ticked directory is submitted on exit from the chooser.
 type folderBrowser struct {
 	m        *classic
 	depth    int
@@ -74,10 +49,7 @@ type folderBrowser struct {
 }
 
 func (m *classic) startBrowser(dir string, choose func(string)) {
-	m.browseFrom(dir, "", choose)
-}
-func (m *classic) browseFrom(dir, selected string, choose func(string)) {
-	b := &folderBrowser{m: m, depth: len(m.stack), choose: choose, selected: selected, columns: make(map[string]*column)}
+	b := &folderBrowser{m: m, depth: len(m.stack), choose: choose, columns: make(map[string]*column)}
 	// Build the path up to the filesystem root so Left works immediately.
 	var chain []*column
 	for {
@@ -88,15 +60,6 @@ func (m *classic) browseFrom(dir, selected string, choose func(string)) {
 				return
 			}
 			break
-		}
-		if len(chain) == 0 && selected != "" {
-			i := slices.IndexFunc(c.items, func(e entry) bool { return e.dir == selected })
-			if i >= 0 {
-				c.pos = i
-				b.selectEntry(&c.items[i])
-			} else {
-				b.selected = ""
-			}
 		}
 		if len(chain) > 0 {
 			child := chain[len(chain)-1]
@@ -144,7 +107,7 @@ func (b *folderBrowser) list(dir string) (*column, error) {
 	slices.SortStableFunc(files, func(a, b os.DirEntry) int { return cmp.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name())) })
 	for _, f := range files {
 		sub := filepath.Join(dir, f.Name())
-		if strings.HasPrefix(f.Name(), ".") && b.columns[sub] == nil && sub != b.selected {
+		if strings.HasPrefix(f.Name(), ".") && b.columns[sub] == nil {
 			continue
 		}
 		if !f.IsDir() {
@@ -180,10 +143,6 @@ func (b *folderBrowser) enter(e *entry) {
 	next, err := b.list(e.dir)
 	if err != nil {
 		b.m.message(err.Error())
-		return
-	}
-	if b.tick == e && next.nav == 0 {
-		b.finish()
 		return
 	}
 	b.selectEntry(e)

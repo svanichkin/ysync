@@ -233,7 +233,12 @@ func (m *classic) finish(r menuResult) {
 		for i, e := range m.top().items {
 			if e.name == "Синхронизировать" {
 				m.top().pos = i
-				m.push(e.child)
+				if r.args[0] == "init" {
+					m.push(e.child)
+				} else {
+					// The browser already animated back to this list.
+					m.stack = append(m.stack, e.child)
+				}
 				break
 			}
 		}

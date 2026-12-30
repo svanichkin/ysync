@@ -78,9 +78,6 @@ func (e entry) label() string {
 	if e.mark != "" {
 		return e.mark + " " + e.name
 	}
-	if e.key == "shareID" && *e.field != "" {
-		return "ID · " + *e.field
-	}
 	if e.field != nil {
 		if *e.field == "" {
 			return e.name

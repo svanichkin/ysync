@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 )
@@ -243,14 +244,10 @@ func TestSyncList(t *testing.T) {
 			t.Fatal(i, c.items[i].name)
 		}
 	}
-	m.confirmFolder(a)
-	if m.busy || m.top().current().name != "Синхронизировать" || !validName.MatchString(*m.top().items[1].field) {
-		t.Fatal("expected confirmation and generated ID")
+	if !validName.MatchString(suggestedID(a)) {
+		t.Fatal("expected valid generated ID")
 	}
-	m.back()
-	if m.top() != c {
-		t.Fatal("cancel")
-	}
+
 }
 
 func TestDaemonIcons(t *testing.T) {
@@ -315,64 +312,74 @@ func TestDeviceAddFooter(t *testing.T) {
 	}
 }
 
-func TestFolderReselect(t *testing.T) {
-	base := t.TempDir()
-	first := makeInputDir(t, base, "Alpha")
-	second := makeInputDir(t, base, "Beta")
-	hidden := makeInputDir(t, base, ".Hidden")
-	makeInputDir(t, first, "Inside")
-	m := classic{home: t.TempDir()}
-	if err := initHome(m.home); err != nil {
-		t.Fatal(err)
+func TestFolderReturnToList(t *testing.T) {
+	for _, exit := range []string{"back", "x", "escape"} {
+		t.Run(exit, func(t *testing.T) {
+			base := t.TempDir()
+			first := makeInputDir(t, base, "Alpha")
+			makeInputDir(t, first, "Inside")
+			selected := makeInputDir(t, base, "9p2000")
+			m := classic{ctx: t.Context(), home: t.TempDir(), cols: 96}
+			if err := initHome(m.home); err != nil {
+				t.Fatal(err)
+			}
+			m.init()
+			m.finish(menuResult{args: []string{"init"}})
+			list := m.top()
+			m.startBrowser(base, m.addFolder)
+			m.move(1)
+			m.open()
+			if m.top().path != first {
+				t.Fatal("expected nested column")
+			}
+			m.back()
+			m.move(-1)
+			m.open()
+			if m.top().current().dir != selected || m.top().current().mark != "✓" || m.busy {
+				t.Fatal("wrong selection")
+			}
+			switch exit {
+			case "escape":
+				m.key(tcell.NewEventKey(tcell.KeyEsc, 0, 0))
+			case "x":
+				m.top().pos = m.top().nav + 1
+				m.open()
+			case "back":
+				for len(m.stack) > 2 {
+					c := m.top()
+					c.pos = c.nav
+					m.open()
+				}
+			}
+			if m.top() != list || m.shift >= 0 {
+				t.Fatal("expected single backwards slide")
+			}
+			if exit == "escape" {
+				cfg, err := load(m.home)
+				if err != nil || len(cfg.Shares) != 0 || m.busy {
+					t.Fatal("cancel changed settings")
+				}
+				return
+			}
+			before := m.at
+			select {
+			case result := <-m.done:
+				if result.err != nil {
+					t.Fatal(result.err)
+				}
+				m.busy = false
+				m.finish(result)
+			case <-time.After(3 * time.Second):
+				t.Fatal("selection not saved")
+			}
+			if len(m.stack) != 2 || m.top().current().name != "9p2000" || m.shift >= 0 || m.at != before {
+				t.Fatal("unexpected forward navigation")
+			}
+			cfg, err := load(m.home)
+			want, canonErr := canonical(selected)
+			if err != nil || canonErr != nil || len(cfg.Shares) != 1 || cfg.Shares["9p2000"].Path != want {
+				t.Fatal("wrong folder persisted")
+			}
+		})
 	}
-	m.init()
-	m.startBrowser(base, m.confirmFolder)
-	m.open()
-	if m.top().path != first {
-		t.Fatal("expected nested column")
-	}
-	finish := func() { m.key(tcell.NewEventKey(tcell.KeyRune, 'x', 0)) }
-	finish()
-	draft := m.top()
-	check := func(dir, id string) {
-		t.Helper()
-		if m.top() != draft || draft.items[0].name != shortPath(dir) || *draft.items[1].field != id || m.busy {
-			t.Fatalf("expected draft %q %q", dir, id)
-		}
-		cfg, err := load(m.home)
-		if err != nil || len(cfg.Shares) > 0 {
-			t.Fatal("browsing changed sync settings")
-		}
-	}
-	reopen := func(dir string) {
-		t.Helper()
-		draft.pos = 0
-		m.open()
-		if m.top().path != base || m.top().current().dir != dir || m.top().current().mark != "✓" {
-			t.Fatalf("expected %s selected among siblings", dir)
-		}
-	}
-	check(first, "Alpha")
-	reopen(first)
-	m.move(1)
-	m.open()
-	finish()
-	check(second, "Beta")
-	*draft.items[1].field = "shared"
-	reopen(second)
-	m.move(-1)
-	m.open()
-	m.key(tcell.NewEventKey(tcell.KeyEsc, 0, 0))
-	check(second, "shared")
-	reopen(second)
-	m.move(-1)
-	m.open()
-	finish()
-	check(first, "shared")
-	m.back()
-	m.confirmFolder(hidden)
-	draft = m.top()
-	reopen(hidden)
-	finish()
-	check(hidden, suggestedID(hidden))
 }
