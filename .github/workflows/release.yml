@@ -39,6 +39,12 @@ jobs:
       - run: bash packaging/build.sh "$VERSION"
         env:
           VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.0' }}
+      - name: Validate WinGet manifests
+        run: |
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/microsoft/winget-cli/master/schemas/JSON/manifests/v1.10.0/manifest.singleton.1.10.0.json -o "$RUNNER_TEMP/winget.json"
+          python3 -m venv "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check/bin/pip" install PyYAML jsonschema
+          "$RUNNER_TEMP/check/bin/python" packaging/check-winget.py "$RUNNER_TEMP/winget.json"
       - run: cd dist && sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v6
         with:

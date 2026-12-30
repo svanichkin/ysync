@@ -33,10 +33,10 @@ sudo dnf install ./ysync-linux-amd64.rpm
 
 ### Windows
 
-Extract the zip or download `ysync-winget.yaml` from the same release. On systems that allow local manifests, run the following in PowerShell.
+Extract the zip or download the matching WinGet manifest from the same release (x64, arm64 or x86). On systems that allow local manifests, run the following in PowerShell for x64.
 
 ```powershell
-winget install --manifest .\ysync-winget.yaml
+winget install --manifest .\ysync-winget-x64.yaml
 ```
 
 ## Connect two computers
