@@ -276,6 +276,11 @@ func (m *classic) refresh() {
 			case "daemon":
 				on, err := running(m.home)
 				e.indicator(on, err)
+				if on && waitingForSetup(m.home) {
+					e.name = "Демон · ожидание"
+				} else {
+					e.name = "Демон"
+				}
 				if err == nil && on != (e.child.items[0].name == "Остановить") {
 					m.daemonItems(e.child, on)
 					m.navigation(e.child, false)

@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestDaemonOwnership(t *testing.T) {
@@ -48,5 +52,38 @@ func TestLoginEntry(t *testing.T) {
 		if b, err := os.ReadFile(path); err != nil || string(b) != "custom" {
 			t.Fatal("changed custom entry")
 		}
+	}
+}
+
+func TestDaemonWaitsForSetup(t *testing.T) {
+	home := t.TempDir()
+	if err := initHome(home); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- runDaemon(ctx, home, log.New(io.Discard, "", 0)) }()
+	for !waitingForSetup(home) {
+		select {
+		case err := <-done:
+			t.Fatalf("early exit: %v", err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if state, err := control(home, "status"); err != nil || state != "waiting" {
+		t.Fatal(state, err)
+	}
+	if err := execute(ctx, home, []string{"share", "vault", t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := control(home, "stop"); err != nil || state != "stopped" {
+		t.Fatal(state, err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if waitingForSetup(home) {
+		t.Fatal("stale readiness")
 	}
 }

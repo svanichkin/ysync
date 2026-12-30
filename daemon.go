@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -98,7 +99,7 @@ func runDaemon(ctx context.Context, home string, info *log.Logger) error {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
-				if b, e := os.ReadFile(stop); e == nil && string(b) == token {
+				if b, e := os.ReadFile(stop); e == nil && strings.TrimPrefix(string(b), "waiting:") == token {
 					os.Remove(stop)
 					cancel()
 					return
@@ -107,10 +108,48 @@ func runDaemon(ctx context.Context, home string, info *log.Logger) error {
 		}
 	}()
 	defer func() { cancel(); <-done; info.Print("stopped") }()
+	if _, err := readKey(home); err != nil {
+		return err
+	}
+	c, err := load(home)
+	if err != nil {
+		return err
+	}
+	if err = c.validate(home); err != nil {
+		return err
+	}
+	if c.waitingForSetup() {
+		// No index or network is held while the user configures a fresh profile.
+		if err = os.WriteFile(ready, []byte("waiting:"+token), 0600); err != nil {
+			return err
+		}
+		info.Printf("waiting for folders and network pid=%d", os.Getpid())
+		tick := time.NewTicker(time.Second)
+		defer tick.Stop()
+		for c.waitingForSetup() {
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-tick.C:
+				c, err = load(home)
+				if err != nil {
+					return err
+				}
+			}
+		}
+	}
 	return command(ctx, home, []string{"start"}, func() error {
+		if err := os.WriteFile(ready, []byte(token), 0600); err != nil {
+			return err
+		}
 		info.Printf("ready pid=%d", os.Getpid())
-		return os.WriteFile(ready, []byte(token), 0600)
+		return nil
 	})
+}
+func (c config) waitingForSetup() bool { return len(c.Shares) == 0 || len(c.Peers)+len(c.Listen) == 0 }
+func waitingForSetup(home string) bool {
+	b, err := os.ReadFile(filepath.Join(home, "daemon.ready"))
+	return err == nil && strings.HasPrefix(string(b), "waiting:")
 }
 
 // Stop requests are bound to one launch. Never signal a PID from a stale file.
@@ -125,6 +164,9 @@ func control(home, action string) (string, error) {
 	switch action {
 	case "status":
 		if active {
+			if waitingForSetup(home) {
+				return "waiting", nil
+			}
 			return "running", nil
 		}
 		return "stopped", nil
@@ -154,6 +196,9 @@ func control(home, action string) (string, error) {
 		}
 	case "start":
 		if active {
+			if waitingForSetup(home) {
+				return "waiting", nil
+			}
 			return "running", nil
 		}
 	default:
@@ -177,12 +222,15 @@ func control(home, action string) (string, error) {
 	for {
 		select {
 		case e := <-exit:
-			return "", fmt.Errorf("daemon exited (%v), see %s", e, logPath("err"))
+			return "", fmt.Errorf("Демон не запущен (%v) · Демон → Журналы", e)
 		case <-deadline:
 			return "", errors.New("startup still pending, check daemon status")
 		case <-tick.C:
 			if b, e := os.ReadFile(filepath.Join(home, "daemon.ready")); e == nil && len(b) > 0 && string(b) != string(previous) {
 				if active, _ := running(home); active {
+					if waitingForSetup(home) {
+						return "waiting", nil
+					}
 					return "running", nil
 				}
 			}
