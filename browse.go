@@ -39,7 +39,17 @@ func (cfg config) folderScope(home, peer, id, child string) folderScope {
 	}
 	return folderScope{profile, peer, id, child, shares}
 }
+
+// An incoming offer may reuse an active share, but must never relocate it
+// for other peers. Explicit repath has a separate confirmation flow.
+func (s folderScope) pinned() bool {
+	v := s.shares[s.id]
+	return s.child != "" && len(v.Devices) > 0 && !slices.Contains(v.Devices, s.peer)
+}
 func (s folderScope) access(parent string) folderAccess {
+	if s.pinned() && !inside(parent, s.shares[s.id].Path) {
+		return unavailable
+	}
 	if s.child == "" {
 		return s.rootAccess(parent)
 	}
@@ -58,6 +68,9 @@ func (s folderScope) destination(parent string) (string, error) {
 		return "", errors.New("Недопустимое имя папки")
 	}
 	dir := filepath.Join(parent, s.child)
+	if s.pinned() && dir != s.shares[s.id].Path {
+		return "", errors.New("Папка используется другими устройствами")
+	}
 	if s.rootAccess(dir) != selectable {
 		return "", errors.New("Папки синхронизации пересекаются")
 	}

@@ -244,13 +244,16 @@ func (c *config) bindFolder(home, peer, gid, id, path, offer string) error {
 	s, exists := c.Shares[id]
 	if offer != "" {
 		scope := c.folderScope(home, peer, id, offer)
-		if exists && filepath.Join(dir, offer) != s.Path {
-			return errors.New("Папка уже настроена")
+		if exists && len(s.Devices) > 0 && filepath.Join(dir, offer) != s.Path {
+			return errors.New("Папка используется другими устройствами")
 		}
 		dir, err = scope.prepare(dir)
 		if err != nil {
 			return err
 		}
+	}
+	if exists && offer != "" && len(s.Devices) == 0 {
+		s.Path = dir
 	}
 	if exists && s.Path != dir {
 		return fmt.Errorf("Папка уже настроена: %s", s.Path)

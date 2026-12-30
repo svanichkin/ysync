@@ -217,18 +217,7 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		if err := c.validate(home); err != nil {
 			return err
 		}
-		opts, err := s.options(5*time.Second, c.Rules, nil)
-		if err != nil {
-			return err
-		}
-		// Adopt exactly once while the daemon has yielded its index. A missing
-		// mount on a later start must still be treated as unavailable.
-		opts.Adopt = true
-		f, err := folder.Share(n, id, next, opts)
-		if err != nil {
-			return err
-		}
-		return errors.Join(save(home, c), f.Close())
+		return saveRelocatedFolder(home, n, c, id)
 	case "remove-group":
 		if !linked || len(a) != 3 {
 			return usage("device")
@@ -246,8 +235,12 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		if len(a) != 6 || !linked {
 			return usage("device")
 		}
+		old, exists := c.Shares[a[2]]
 		if err := c.bindFolder(home, d, a[3], a[2], a[4], a[5]); err != nil {
 			return err
+		}
+		if exists && old.Path != c.Shares[a[2]].Path {
+			return saveRelocatedFolder(home, n, c, a[2])
 		}
 		return save(home, c)
 	case "share":
@@ -324,4 +317,20 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 	}})
 	m.navigation(add, false)
 	m.navigation(c, false, entry{name: "+", tone: [3]int{40, 200, 70}, child: add})
+}
+
+func saveRelocatedFolder(home string, n *y.Node, c config, id string) error {
+	s := c.Shares[id]
+	opts, err := s.options(5*time.Second, c.Rules, nil)
+	if err != nil {
+		return err
+	}
+	// Adopt exactly once while the daemon has yielded its index. A missing
+	// mount on a later start must still be treated as unavailable.
+	opts.Adopt = true
+	f, err := folder.Share(n, id, s.Path, opts)
+	if err != nil {
+		return err
+	}
+	return errors.Join(save(home, c), f.Close())
 }

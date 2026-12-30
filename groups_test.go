@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -191,6 +192,20 @@ func TestGroupExchange(t *testing.T) {
 	if err != nil || cb.Shares[fid].Path != want || cb.Shares[fid].groupFor(aa) != gid {
 		t.Fatal("broken binding", err)
 	}
+	// Disconnect without forgetting the index, then accept the same offer elsewhere.
+	run(b, "device", "deny", aa, fid, want)
+	rejoin := makeInputDir(t, parent, "Повторно")
+	run(b, "device", "bind", aa, fid, gid, rejoin, "Documents")
+	restored := filepath.Join(rejoin, "Documents")
+	await("reconnected folder", func() bool {
+		data, err := os.ReadFile(filepath.Join(restored, "note"))
+		return err == nil && string(data) == "hello"
+	})
+	cb, err = load(b)
+	real, resolveErr := canonical(restored)
+	if err != nil || resolveErr != nil || cb.Shares[fid].Path != real || !slices.Contains(cb.Shares[fid].Devices, aa) {
+		t.Fatal("incorrect reconnect", err, resolveErr)
+	}
 	if err := editGroup(a, bb, gid, "Личные", "Архив"); err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +218,7 @@ func TestGroupExchange(t *testing.T) {
 		c, _ := load(a)
 		return c.Groups[bb][gid].Deleted && len(c.Shares[fid].Devices) == 0 && len(c.Shares[other].Devices) == 0
 	})
-	for _, dir := range []string{src, dest, replacement} {
+	for _, dir := range []string{src, dest, replacement, restored} {
 		if data, err := os.ReadFile(filepath.Join(dir, "note")); err != nil || string(data) != "hello" {
 			t.Fatal("lost synced file", err)
 		}
@@ -440,5 +455,33 @@ func TestNewGroupActions(t *testing.T) {
 	cfg, err = load(home)
 	if err != nil || len(cfg.groupsFor(peer)) != 1 || len(cfg.Shares) != 1 || m.top().current().name != "Media" || *m.top().items[0].field != "Тест" {
 		t.Fatal("wrong group", err)
+	}
+}
+
+func TestOfferWithLegacyPath(t *testing.T) {
+	home := t.TempDir()
+	base, err := canonical(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := makeInputDir(t, base, "Downloads")
+	parent := makeInputDir(t, base, "Vault")
+	next := filepath.Join(parent, "9p2000")
+	cfg := config{Shares: map[string]share{"f": {Path: old, Policy: "auto", Devices: []string{"other"}}}, Groups: groupMap{"peer": {"g": {Title: "Тест", Offers: map[string]string{"f": "9p2000"}}}}}
+	bind := func() error { return cfg.bindFolder(home, "peer", "g", "f", parent, "9p2000") }
+	if cfg.folderScope(home, "peer", "f", "9p2000").access(parent) == selectable || bind() == nil {
+		t.Fatal("relocated an active root")
+	}
+	if _, err := os.Stat(next); !os.IsNotExist(err) {
+		t.Fatal("unexpected directory", err)
+	}
+	s := cfg.Shares["f"]
+	s.Devices = nil
+	cfg.Shares["f"] = s
+	if err := bind(); err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Shares["f"]; got.Path != next || !slices.Equal(got.Devices, []string{"peer"}) {
+		t.Fatal(got)
 	}
 }
