@@ -22,7 +22,7 @@ func (m *classic) chooseFolder() {
 		m.message(err.Error())
 		return
 	}
-	m.directory(dir, m.confirmFolder, len(m.stack))
+	m.startBrowser(dir, m.confirmFolder)
 }
 
 func (m *classic) confirmFolder(dir string) {
@@ -47,42 +47,79 @@ func (m *classic) confirmFolder(dir string) {
 	c.items[c.nav+1].run = m.back
 	m.push(c)
 }
-func (m *classic) directory(dir string, choose func(string), depth int) {
+
+// A chooser owns its columns for one visit, like Say's browseTo.
+// Selection is a draft. Leaving the chooser never starts synchronization.
+type folderBrowser struct {
+	m        *classic
+	depth    int
+	choose   func(string)
+	selected string
+	tick     *entry
+	columns  map[string]*column
+}
+
+func (m *classic) startBrowser(dir string, choose func(string)) {
+	b := &folderBrowser{m: m, depth: len(m.stack), choose: choose, columns: make(map[string]*column)}
+	// Build the path up to the filesystem root so Left works immediately.
+	var chain []*column
+	for {
+		c, err := b.list(dir)
+		if err != nil {
+			if len(chain) == 0 {
+				m.message(err.Error())
+				return
+			}
+			break
+		}
+		if len(chain) > 0 {
+			child := chain[len(chain)-1]
+			i := slices.IndexFunc(c.items, func(e entry) bool { return e.dir == child.path })
+			if i < 0 {
+				break
+			}
+			c.pos = i
+		}
+		chain = append(chain, c)
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	slices.Reverse(chain)
+	old := m.top()
+	m.stack = append(m.stack, chain...)
+	m.slide(old, 1)
+}
+
+func (b *folderBrowser) close() {
+	old := b.m.top()
+	b.m.stack = b.m.stack[:b.depth]
+	b.m.slide(old, -1)
+}
+func (b *folderBrowser) finish() {
+	b.close()
+	if b.selected != "" {
+		b.choose(b.selected)
+	}
+}
+
+func (b *folderBrowser) list(dir string) (*column, error) {
+	if c := b.columns[dir]; c != nil {
+		return c, nil
+	}
 	files, err := os.ReadDir(dir)
 	if err != nil {
-		m.message(err.Error())
-		return
+		return nil, err
 	}
-	c := new(column)
-	closeBrowser := func() {
-		for len(m.stack) > depth {
-			m.back()
-		}
-	}
-	c.add("✓ "+shortPath(dir), nil, func() { closeBrowser(); choose(dir) })
-	var path string
-	c.items = append(c.items, entry{name: "Вставить путь", key: "path", field: &path, run: func() {
-		if path == "" {
-			return
-		}
-		selected, err := inputPath(path)
-		if err != nil {
-			m.message(err.Error())
-			return
-		}
-		closeBrowser()
-		choose(selected)
-	}})
-	parent := filepath.Dir(dir)
-	if parent != dir && len(m.stack) == depth {
-		c.add("..", nil, func() { m.back(); m.directory(parent, choose, depth) })
-	}
+	c := &column{browser: b, path: dir}
 	slices.SortStableFunc(files, func(a, b os.DirEntry) int { return cmp.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name())) })
 	for _, f := range files {
-		if strings.HasPrefix(f.Name(), ".") {
+		sub := filepath.Join(dir, f.Name())
+		if strings.HasPrefix(f.Name(), ".") && b.columns[sub] == nil {
 			continue
 		}
-		sub := filepath.Join(dir, f.Name())
 		if !f.IsDir() {
 			if f.Type()&os.ModeSymlink == 0 {
 				continue
@@ -92,9 +129,61 @@ func (m *classic) directory(dir string, choose func(string), depth int) {
 				continue
 			}
 		}
-		c.add(clean(f.Name())+"  >", nil, func() { m.directory(sub, choose, depth) })
+		c.items = append(c.items, entry{name: clean(f.Name()), dir: sub, icon: ">"})
 	}
-	m.navigation(c, false)
-	c.items[c.nav+1].run = closeBrowser
-	m.push(c)
+	b.m.navigation(c, false)
+	c.items[c.nav+1].run = b.finish
+	b.columns[dir] = c
+	return c, nil
+}
+
+func (c *column) preview() *column {
+	e := c.current()
+	if e.dir == "" {
+		return e.child
+	}
+	child, err := c.browser.list(e.dir)
+	if err != nil || child.nav == 0 {
+		return nil
+	}
+	return child
+}
+
+func (b *folderBrowser) enter(e *entry) {
+	next, err := b.list(e.dir)
+	if err != nil {
+		b.m.message(err.Error())
+		return
+	}
+	if b.tick == e && next.nav == 0 {
+		b.finish()
+		return
+	}
+	if b.tick != nil {
+		b.tick.mark = ""
+		b.tick.tone = [3]int{}
+	}
+	b.tick = e
+	b.selected = e.dir
+	e.indicator(true, nil)
+	if next.nav > 0 {
+		b.m.push(next)
+	}
+}
+
+func (b *folderBrowser) input() {
+	c := new(column)
+	var path string
+	c.items = append(c.items, entry{name: "Путь", key: "path", field: &path, run: func() {
+		selected, err := inputPath(path)
+		if err != nil {
+			b.m.message(err.Error())
+			return
+		}
+		b.selected = selected
+		b.finish()
+	}})
+	b.m.navigation(c, false)
+	c.items[c.nav+1].run = b.close
+	b.m.push(c)
 }

@@ -101,7 +101,7 @@ func (m *classic) init() {
 		m.message(fmt.Sprint(address(key)))
 	})
 	m.command(devices, "Доверенные", "device", "list")
-	addDevice := m.formColumn([]string{"device", "add"}, "IPv6")
+	addDevice := m.formColumn([]string{"device", "add"}, "Адрес")
 	m.navigation(devices, false, entry{name: "+", tone: [3]int{40, 200, 70}, child: addDevice})
 	root.add("Устройства", devices, nil)
 	net := new(column)

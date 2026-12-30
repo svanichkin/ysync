@@ -41,6 +41,7 @@ func overview(home string) string {
 }
 
 type entry struct {
+	dir             string
 	name            string
 	key, mark, icon string
 	tone            [3]int
@@ -49,6 +50,8 @@ type entry struct {
 	run             func()
 }
 type column struct {
+	browser  *folderBrowser
+	path     string
 	minWidth int
 	items    []entry
 	pos      int
@@ -93,6 +96,9 @@ func (m *classic) push(c *column) {
 func (m *classic) open() {
 	e := m.top().current()
 	switch {
+	case e.dir != "":
+		c := m.top()
+		c.browser.enter(&c.items[c.pos])
 	case e.child != nil:
 		m.push(e.child)
 	case e.run != nil:
@@ -116,6 +122,20 @@ func (m *classic) message(msg string) {
 	m.push(c)
 }
 func (m *classic) key(k *tcell.EventKey) {
+	if b := m.top().browser; b != nil {
+		switch k.Key() {
+		case tcell.KeyEsc:
+			b.close()
+			return
+		case tcell.KeyTab:
+			b.input()
+			return
+		case tcell.KeyRune:
+			if k.Rune() == '/' || k.Rune() == '~' {
+				b.input()
+			}
+		}
+	}
 	f := m.top().current().field
 	switch k.Key() {
 	case tcell.KeyCtrlC:
@@ -204,6 +224,9 @@ func interfaceUI(ctx context.Context, home string) error {
 			switch v := ev.(type) {
 			case *tcell.EventPaste:
 				paste = v.Start()
+				if paste && !m.busy && m.top().browser != nil {
+					m.top().browser.input()
+				}
 			case *tcell.EventKey:
 				if !m.busy && (!paste || v.Key() == tcell.KeyRune && m.top().current().field != nil) {
 					m.notice = ""

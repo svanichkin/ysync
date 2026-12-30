@@ -60,6 +60,10 @@ func TestClassicNavigation(t *testing.T) {
 		t.Fatal("path changed")
 	}
 	key(tcell.KeyEsc)
+	if m.top().browser == nil {
+		t.Fatal("back to folders")
+	}
+	key(tcell.KeyEsc)
 	if len(m.stack) != 2 {
 		t.Fatal("back")
 	}
@@ -136,28 +140,41 @@ func TestFolderBrowserAndConflictChoices(t *testing.T) {
 	child := makeInputDir(t, base, "Моя папка")
 	makeInputDir(t, base, ".hidden")
 	value := base
-	m.directory(base, func(dir string) { value = dir }, 1)
+	choose := func(dir string) { value = dir }
+	m.startBrowser(base, choose)
 	c := m.top()
-	for i, e := range c.items {
-		if strings.HasPrefix(e.name, ".hidden") {
-			t.Fatal("hidden folder listed")
-		}
-		if strings.HasPrefix(e.name, "Моя папка") {
-			c.pos = i
-		}
+	if c.nav != 1 || c.current().dir != child || c.preview() != nil {
+		t.Fatal("only visible leaf expected")
 	}
 	m.open()
-	if len(m.stack) != 3 || value != base {
-		t.Fatal("navigation changed selection")
+	if m.top() != c || c.current().mark != "✓" || value != base {
+		t.Fatal("leaf must be ticked without opening a new column")
 	}
-	m.top().pos = m.top().nav + 1
-	m.open()
+	m.key(tcell.NewEventKey(tcell.KeyEsc, 0, 0))
 	if len(m.stack) != 1 || value != base {
 		t.Fatal("cancel")
 	}
-	m.directory(child, func(dir string) { value = dir }, 1)
+	nested := makeInputDir(t, child, "Внутри")
+	m.startBrowser(base, choose)
+	c = m.top()
+	if c.preview() == nil || c.preview().current().dir != nested {
+		t.Fatal("missing preview")
+	}
 	m.open()
-	if value != child || len(m.stack) != 1 || m.busy {
+	if m.top().path != child || value != base || c.current().mark != "✓" {
+		t.Fatal("enter")
+	}
+	m.open()
+	if m.top().current().mark != "✓" || c.current().mark != "" {
+		t.Fatal("tick did not move")
+	}
+	m.back()
+	if m.top() != c || c.current().dir != child {
+		t.Fatal("parent")
+	}
+	c.pos = c.nav + 1
+	m.open()
+	if value != nested || len(m.stack) != 1 || m.busy {
 		t.Fatal("choose")
 	}
 	m.finish(menuResult{args: []string{"conflicts"}, text: `vault abc "docs/My File" earlier="old file"`})
@@ -293,7 +310,7 @@ func TestDeviceAddFooter(t *testing.T) {
 		t.Fatal("unexpected arrow")
 	}
 	m.open()
-	if e := m.top().current(); e.name != "IPv6" || e.field == nil {
+	if e := m.top().current(); e.name != "Адрес" || e.field == nil {
 		t.Fatal("missing address field")
 	}
 }

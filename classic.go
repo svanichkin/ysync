@@ -249,7 +249,7 @@ func (m *classic) draw(s tcell.Screen) {
 	cw := cur.width(w)
 	left := (w-1)/2 - cw/2 + offset
 	draw(cur, left, level)
-	if child := cur.current().child; child != nil {
+	if child := cur.preview(); child != nil {
 		draw(child, left+cw+7, level+1)
 		cv.text(left+cw+3, mid, "→", normal, [3]int{})
 	}
