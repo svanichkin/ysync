@@ -174,15 +174,17 @@ func (m *classic) draw(s tcell.Screen) {
 			if divider >= 2 && divider < h-2 {
 				at := (float64(row) + 0.5) / float64(height)
 				cv.set(divider, l-2, leftTs[frame.weight(3, at)], color)
-				cv.text(l-1, divider, strings.Repeat(line, width+2), color, [3]int{})
+				cv.text(l-1, divider, line, color, [3]int{})
 				cv.set(divider, l+width+1, rightTs[frame.weight(1, at)], color)
 			}
 		}
+		// Terminal separators from Say ui/home.go, homeLayout.homeLines.
+		lineWidth := width + 2
 		if c.apart > 0 {
-			drawDivider(c.apart, "┄")
+			drawDivider(c.apart, strings.Repeat("- ", (lineWidth+1)/2)[:lineWidth])
 		}
 		if c.nav > 0 {
-			drawDivider(c.slot(c.nav)-1, "─")
+			drawDivider(c.slot(c.nav)-1, strings.Repeat("─", lineWidth))
 		}
 		for j, e := range c.items {
 			y := top + c.slot(j)

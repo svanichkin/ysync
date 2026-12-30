@@ -303,9 +303,18 @@ func TestSyncList(t *testing.T) {
 		t.Helper()
 		m.shift = 0
 		m.draw(screen)
-		for y, want := range map[int]rune{inner: '┄', 12: '─'} {
-			if r, _, _, _ := screen.GetContent(47, y); r != want {
-				t.Fatalf("%s row %d: got %q, want %q", menu, y, r, want)
+		width := m.top().width(96) + 2
+		for i := range width {
+			x := 47 - width/2 + i
+			want := '-'
+			if i%2 != 0 {
+				want = ' '
+			}
+			if r, _, _, _ := screen.GetContent(x, inner); r != want {
+				t.Fatalf("%s inner column %d: got %q, want %q", menu, i, r, want)
+			}
+			if r, _, _, _ := screen.GetContent(x, 12); r != '─' {
+				t.Fatalf("%s footer column %d: got %q", menu, i, r)
 			}
 		}
 	}
