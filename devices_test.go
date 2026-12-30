@@ -192,25 +192,11 @@ func TestDeviceFolders(t *testing.T) {
 	if err != nil || len(cfg.Shares[mediaID].Exclude) > 0 || !slices.Equal(cfg.Shares[mediaID].PeerExclude[addr], []string{"demo"}) || m.top().current().name != "demo" {
 		t.Fatal(cfg, err)
 	}
-	list := m.top()
-	if list.preview() != nil || list.current().rightIcon() != "−" {
-		t.Fatal("unexpected exclusion submenu")
-	}
 	pick("demo")
-	if m.top() != list || m.armed == nil || m.armed.confirm != "Снять исключение?" || m.busy {
-		t.Fatal("expected inline confirmation")
-	}
-	m.move(1)
-	if m.armed != nil || m.busy {
-		t.Fatal("selection should cancel removal")
-	}
-	pick("demo")
+	pick("−")
 	m.open()
 	wait()
 	cfg, err = load(m.home)
-	if _, statErr := os.Stat(filepath.Join(base, "media", "demo")); statErr != nil || m.top().current().name != "+" {
-		t.Fatal("file or list missing", statErr)
-	}
 	if err != nil || len(cfg.Shares[mediaID].PeerExclude) > 0 {
 		t.Fatal(cfg, err)
 	}

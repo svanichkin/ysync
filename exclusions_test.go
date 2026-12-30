@@ -45,7 +45,7 @@ func TestExclusionMenu(t *testing.T) {
 		}
 		t.Fatal("missing", label)
 	}
-	check := func(excluded ...string) {
+	checkAt := func(depth int, excluded ...string) {
 		t.Helper()
 		select {
 		case r := <-m.done:
@@ -62,7 +62,7 @@ func TestExclusionMenu(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := cfg.Shares["remote"]
-		if !slices.Equal(s.Include, []string{"notes"}) || len(s.Exclude) != 0 || !slices.Equal(s.PeerExclude[addr], excluded) || len(m.stack) != 7 || s.skip("notes/.test file", false) {
+		if !slices.Equal(s.Include, []string{"notes"}) || len(s.Exclude) != 0 || !slices.Equal(s.PeerExclude[addr], excluded) || len(m.stack) != depth || s.skip("notes/.test file", false) {
 			t.Fatal(s, len(m.stack))
 		}
 	}
@@ -76,16 +76,39 @@ func TestExclusionMenu(t *testing.T) {
 		pick("+")
 		pick("notes")
 		pick(tc.choice)
-		check(tc.path)
+		checkAt(7, tc.path)
 		if m.top().current().name != tc.path {
 			t.Fatal("focus")
 		}
 		pick(tc.path)
-		if m.armed == nil || len(m.stack) != 7 || m.busy || m.top().preview() != nil {
-			t.Fatal("expected inline confirmation", tc.path)
+		card := m.top()
+		if card.nav != 1 || card.current().name != tc.path || card.current().rightIcon() != ">" {
+			t.Fatal("missing editable path")
 		}
 		m.open()
-		check()
+		m.back()
+		if m.top() != card || m.busy {
+			t.Fatal("cancel changed exclusion")
+		}
+		m.open()
+		pick("notes")
+		next := "notes"
+		if tc.choice == "✓" {
+			pick(".test file")
+			next = "notes/.test file"
+		} else {
+			pick("✓")
+		}
+		checkAt(8, next)
+		if m.top().current().name != next {
+			t.Fatal("wrong path after replacement")
+		}
+		pick("−")
+		if m.armed == nil || m.armed.confirm != "Снять исключение?" || m.busy {
+			t.Fatal("missing confirmation")
+		}
+		m.open()
+		checkAt(7)
 	}
 	if data, err := os.ReadFile(file); err != nil || string(data) != "keep" {
 		t.Fatal("file changed", err)

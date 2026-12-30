@@ -163,12 +163,13 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 			return n.Add(d)
 		}
 		return n.Remove(d)
-	case "exclude", "unexclude":
-		if !linked || len(a) < 4 || len(a) > 5 {
+	case "exclude", "unexclude", "replace-exclusion":
+		replace := a[0] == "replace-exclusion"
+		if !linked || (replace && len(a) != 6) || (!replace && (len(a) < 4 || len(a) > 5)) {
 			return usage("device")
 		}
 		s, ok := c.Shares[a[2]]
-		if !ok || !slices.Contains(s.Devices, d) || len(a) == 5 && a[4] != s.Path {
+		if !ok || !slices.Contains(s.Devices, d) || len(a) >= 5 && a[4] != s.Path {
 			return errors.New("Папка не подключена")
 		}
 		p, err := rulePath(a[3])
@@ -178,9 +179,24 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		if s.PeerExclude == nil {
 			s.PeerExclude = map[string][]string{}
 		}
-		paths := slices.DeleteFunc(s.PeerExclude[d], func(v string) bool { return v == p })
-		if a[0] == "exclude" {
-			paths = append(paths, p)
+		paths := s.PeerExclude[d]
+		if replace {
+			i := slices.Index(paths, a[5])
+			if i < 0 {
+				return errors.New("Исключение уже изменено")
+			}
+			if paths[i] == p {
+				return nil
+			}
+			if slices.Contains(paths, p) {
+				return errors.New("Путь уже исключён")
+			}
+			paths[i] = p
+		} else {
+			paths = slices.DeleteFunc(paths, func(v string) bool { return v == p })
+			if a[0] == "exclude" {
+				paths = append(paths, p)
+			}
 		}
 		if len(paths) == 0 {
 			delete(s.PeerExclude, d)
