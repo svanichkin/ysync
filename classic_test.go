@@ -299,30 +299,22 @@ func TestSyncList(t *testing.T) {
 	}
 	defer screen.Fini()
 	screen.SetSize(96, 24)
-	m.shift = 0
-	m.draw(screen)
-	for _, y := range []int{9, 12} {
-		if r, _, _, _ := screen.GetContent(47, y); r != '┄' {
-			t.Fatalf("row %d: %q", y, r)
+	checkDividers := func(menu string, inner int) {
+		t.Helper()
+		m.shift = 0
+		m.draw(screen)
+		for y, want := range map[int]rune{inner: '┄', 12: '─'} {
+			if r, _, _, _ := screen.GetContent(47, y); r != want {
+				t.Fatalf("%s row %d: got %q, want %q", menu, y, r, want)
+			}
 		}
 	}
+	checkDividers("folders", 9)
 	m.back()
-	m.shift = 0
-	m.draw(screen)
-	for _, y := range []int{10, 12} {
-		if r, _, _, _ := screen.GetContent(47, y); r != '┄' {
-			t.Fatalf("sync list row %d: %q", y, r)
-		}
-	}
+	checkDividers("sync list", 10)
 	m.back()
 	m.back()
-	m.shift = 0
-	m.draw(screen)
-	for _, y := range []int{10, 12} {
-		if r, _, _, _ := screen.GetContent(47, y); r != '┄' {
-			t.Fatalf("device list row %d: %q", y, r)
-		}
-	}
+	checkDividers("devices", 10)
 	if !validName.MatchString(newSyncID()) {
 		t.Fatal("expected valid generated ID")
 	}

@@ -20,7 +20,6 @@ type entry struct {
 	run             func()
 }
 type column struct {
-	dashed        bool
 	conflictQuery []string
 	apart         int
 	browser       *folderBrowser

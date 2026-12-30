@@ -169,11 +169,7 @@ func (m *classic) draw(s tcell.Screen) {
 		frame := frameLinesOf(seed+uint64(i)+1, false, false)
 		height := c.slot(len(c.items))
 		frame.draw(&cv, top-1, l-2, width+4, height+2, color)
-		line := "─"
-		if c.dashed {
-			line = "┄"
-		}
-		drawDivider := func(row int) {
+		drawDivider := func(row int, line string) {
 			divider := top + row
 			if divider >= 2 && divider < h-2 {
 				at := (float64(row) + 0.5) / float64(height)
@@ -183,10 +179,10 @@ func (m *classic) draw(s tcell.Screen) {
 			}
 		}
 		if c.apart > 0 {
-			drawDivider(c.apart)
+			drawDivider(c.apart, "┄")
 		}
 		if c.nav > 0 {
-			drawDivider(c.slot(c.nav) - 1)
+			drawDivider(c.slot(c.nav)-1, "─")
 		}
 		for j, e := range c.items {
 			y := top + c.slot(j)

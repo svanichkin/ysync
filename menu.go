@@ -61,7 +61,7 @@ func (m *classic) init() {
 	for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
 		m.folderRules(perFolder, name, cfg.Shares[name], cfg.Rules)
 	}
-	devices := &column{dashed: true}
+	devices := new(column)
 	self := address(key)
 	m.sub(devices, "Мой адрес", m.selfCard(self, cfg.Names[self]))
 	snapshot := readDiagnostics(m.home, on)

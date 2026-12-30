@@ -10,7 +10,7 @@ import (
 )
 
 func (m *classic) syncMenu(cfg config, peer string) *column {
-	list := &column{dashed: true}
+	list := new(column)
 	m.copyRow(list, peer, peer)
 	groups := cfg.groupsFor(peer)
 	maps.DeleteFunc(groups, func(_ string, g syncGroup) bool { return g.Deleted })
@@ -55,7 +55,7 @@ func (m *classic) syncMenu(cfg config, peer string) *column {
 	return list
 }
 func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *column {
-	folders := &column{pos: 1, dashed: true}
+	folders := &column{pos: 1}
 	folders.add("Название", nil, nil)
 	folders.items[0].key = "group-title"
 	bind := func(id, offer string) {
