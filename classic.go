@@ -127,6 +127,7 @@ func (m *classic) mouse(v *tcell.EventMouse) {
 				}
 			}
 			if m.top().pos != a.index {
+				m.top().leaveField()
 				m.armed = nil
 			}
 			m.top().pos = a.index

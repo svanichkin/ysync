@@ -5,12 +5,88 @@ import (
 	"errors"
 	"maps"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	y "github.com/svanichkin/yggsync"
 )
+
+func (c *config) setName(d, label string) error {
+	if label == "" || clean(label) != label || len([]rune(label)) > 64 {
+		return errors.New("Проверьте имя устройства")
+	}
+	for other, alias := range c.Names {
+		if other != d && strings.EqualFold(alias, label) {
+			return errors.New("Имя уже занято")
+		}
+	}
+	if c.Names == nil {
+		c.Names = map[string]string{}
+	}
+	c.Names[d] = label
+	return nil
+}
+
+func saveName(home, addr, old, label string) error {
+	lock, err := profileLock(home, "config.lock")
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	cfg, err := load(home)
+	if err != nil {
+		return err
+	}
+	if cfg.Names[addr] != old {
+		return errors.New("Имя уже изменилось")
+	}
+	if label == "" {
+		delete(cfg.Names, addr)
+	} else if err := cfg.setName(addr, label); err != nil {
+		return err
+	}
+	return save(home, cfg)
+}
+
+func (m *classic) deviceCard(parent *column, addr, stored string, self bool) *column {
+	card := &column{apart: 1}
+	fallback := ""
+	if self {
+		host, _ := os.Hostname()
+		fallback = clean(strings.TrimSuffix(host, ".local"))
+	}
+	display := func() string {
+		if stored != "" {
+			return stored
+		}
+		return fallback
+	}
+	value := display()
+	index := len(parent.items)
+	card.items = append(card.items, entry{name: "Имя", field: &value, leave: func() {
+		if value == display() {
+			return
+		}
+		next := strings.TrimSpace(value)
+		if err := saveName(m.home, addr, stored, next); err != nil {
+			m.notice = err.Error()
+		} else {
+			stored = next
+			if !self {
+				label := stored
+				if label == "" {
+					label = addr
+				}
+				parent.items[index].name = label
+			}
+		}
+		value = display()
+	}})
+	m.copyRow(card, addr, addr)
+	return card
+}
 
 func (c config) filters() map[string]map[string][]string {
 	out := make(map[string]map[string][]string)
@@ -59,18 +135,9 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 		if a[0] == "add" {
 			if len(a) == 3 {
 				label := strings.TrimSpace(a[2])
-				if label == "" || clean(label) != label || len([]rune(label)) > 64 {
-					return errors.New("Проверьте имя устройства")
+				if err := c.setName(d, label); err != nil {
+					return err
 				}
-				for other, alias := range c.Names {
-					if other != d && strings.EqualFold(alias, label) {
-						return errors.New("Имя уже занято")
-					}
-				}
-				if c.Names == nil {
-					c.Names = map[string]string{}
-				}
-				c.Names[d] = label
 			}
 			if linked {
 				return save(home, c)
@@ -161,7 +228,7 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 		c.apart = 1
 	}
 	for _, addr := range peers {
-		card := new(column)
+		card := m.deviceCard(c, addr, cfg.Names[addr], false)
 		folders, exclude := new(column), new(column)
 		for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
 			s := cfg.Shares[name]
@@ -194,8 +261,6 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 		label := cfg.Names[addr]
 		if label == "" {
 			label = addr
-		} else {
-			m.addressMenu(card, "Адрес", addr)
 		}
 		m.navigation(card, false, remove)
 		c.add(clean(label), card, nil)

@@ -63,6 +63,15 @@ func TestDeviceFolders(t *testing.T) {
 		if len(m.stack) != 3 || m.stack[1].slot(1) != 2 || m.stack[1].current().name != "Ноутбук" || m.stack[1].current().key != "peer:"+addr {
 			t.Fatal("device card")
 		}
+		if f := m.top().current().field; f == nil || *f != "Ноутбук" || m.top().items[1].name != addr {
+			t.Fatal("linked device name")
+		}
+		*m.top().current().field = "Дома"
+		m.move(1)
+		cfg, err := load(m.home)
+		if err != nil || cfg.Names[addr] != "Дома" || m.stack[1].current().name != "Дома" {
+			t.Fatal("rename", err)
+		}
 		pick("Синхронизировать")
 		for _, e := range m.top().items {
 			if e.mark != "" {
@@ -78,8 +87,14 @@ func TestDeviceFolders(t *testing.T) {
 	pick("Устройства")
 	pick("Мой адрес")
 	local, _ := readKey(m.home)
-	if m.top().items[0].name != address(local) || m.top().nav != 1 || m.top().items[0].rightIcon() != "⧉" {
+	if m.top().current().field == nil || m.top().apart != 1 || m.top().items[1].name != address(local) || m.top().nav != 2 || m.top().items[1].rightIcon() != "⧉" {
 		t.Fatal("address")
+	}
+	*m.top().current().field = "Рабочий Mac"
+	m.open()
+	saved, err := load(m.home)
+	if err != nil || saved.Names[address(local)] != "Рабочий Mac" || m.top().current().name != address(local) {
+		t.Fatal("local name", err)
 	}
 	if runtime.GOOS == "darwin" {
 		bin := t.TempDir()
@@ -91,7 +106,7 @@ func TestDeviceFolders(t *testing.T) {
 		t.Setenv("RESULT", target)
 		before := m.top()
 		pick(address(local))
-		if m.top() != before || m.copied != &before.items[0] || m.copyReset == nil {
+		if m.top() != before || m.copied != &before.items[1] || m.copyReset == nil {
 			t.Fatal("missing copy feedback")
 		}
 		if b, err := os.ReadFile(target); err != nil || string(b) != address(local) {

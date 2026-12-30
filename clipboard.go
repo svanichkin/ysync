@@ -34,12 +34,6 @@ func copyText(value string) error {
 	return cmd.Run()
 }
 
-func (m *classic) addressMenu(parent *column, title, value string) {
-	c := new(column)
-	m.copyRow(c, value, value)
-	m.sub(parent, title, c)
-}
-
 func (m *classic) copyRow(c *column, label, value string) {
 	i := len(c.items)
 	c.minWidth = max(c.minWidth, len([]rune("Скопировано"))+3)

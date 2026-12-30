@@ -62,7 +62,8 @@ func (m *classic) init() {
 		m.folderRules(perFolder, name, cfg.Shares[name], cfg.Rules)
 	}
 	devices := new(column)
-	m.addressMenu(devices, "Мой адрес", address(key))
+	self := address(key)
+	m.sub(devices, "Мой адрес", m.deviceCard(devices, self, cfg.Names[self], true))
 	snapshot := readDiagnostics(m.home, on)
 	m.devicesMenu(devices, cfg, snapshot)
 	root.add("Устройства", devices, nil)
@@ -231,7 +232,7 @@ func (m *classic) finish(r menuResult) {
 			break
 		}
 		c.pos = i
-		if c.items[i].child == nil || slices.ContainsFunc(c.items[i].child.items, func(e entry) bool { return e.field != nil }) {
+		if c.items[i].child == nil || slices.ContainsFunc(c.items[i].child.items, func(e entry) bool { return e.field != nil && e.leave == nil }) {
 			break
 		}
 		m.stack = append(m.stack, c.items[i].child)

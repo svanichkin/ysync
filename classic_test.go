@@ -63,6 +63,8 @@ func TestClassicNavigation(t *testing.T) {
 	}
 	key(tcell.KeyDown)
 	key(tcell.KeyRight)
+	key(tcell.KeyDown)
+	key(tcell.KeyDown)
 	key(tcell.KeyRight)
 	if len(m.stack) != 4 || m.top().nav != 0 || m.top().current().name != "+" {
 		t.Fatal("folder list")

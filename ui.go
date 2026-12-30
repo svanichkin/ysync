@@ -9,6 +9,7 @@ import (
 )
 
 type entry struct {
+	leave           func()
 	confirm         string
 	dir             string
 	name            string
@@ -51,10 +52,16 @@ type classic struct {
 }
 
 func (m *classic) top() *column { return m.stack[len(m.stack)-1] }
+func (c *column) leaveField() {
+	if leave := c.current().leave; leave != nil {
+		leave()
+	}
+}
 func (m *classic) back() {
 	m.armed = nil
 	if len(m.stack) > 1 {
 		old := m.top()
+		old.leaveField()
 		if old.browser != nil && len(m.stack) == old.browser.depth+1 {
 			old.browser.finish()
 			return
@@ -94,6 +101,7 @@ func (m *classic) open() {
 func (m *classic) move(d int) {
 	m.armed = nil
 	c := m.top()
+	c.leaveField()
 	c.pos = (c.pos + d + len(c.items)) % len(c.items)
 }
 func (m *classic) message(msg string) {
