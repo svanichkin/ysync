@@ -101,7 +101,6 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 		folder.items = append(folder.items, entry{name: clean(s.Path), key: "folder-path", icon: ">", run: func() {
 			m.changeFolderPath(cfg, peer, gid, id, s)
 		}})
-		m.exclusionMenu(folder, id, s, peer)
 		m.navigation(folder, false, deleteItem(func() {
 			m.execute([]string{"device", "deny", peer, id, s.Path})
 		}))

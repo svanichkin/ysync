@@ -220,15 +220,6 @@ func (m *classic) finish(r menuResult) {
 			}
 			return
 		}
-		replace := r.args[0] == "device" && r.args[1] == "replace-exclusion" && prev.current().key == "exclude:"+r.args[6]
-		if prev.current().key == "add-exclusion" || replace {
-			path := r.args[4]
-			c.pos = max(0, slices.IndexFunc(c.items, func(e entry) bool { return e.key == "exclude:"+path }))
-			if replace && c.current().child != nil {
-				m.stack = append(m.stack, c.current().child)
-			}
-			return
-		}
 		if r.args[0] == "rule" && prev.current().name == "+" {
 			for j, e := range c.items {
 				if e.name == r.args[2] {

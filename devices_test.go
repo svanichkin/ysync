@@ -181,26 +181,9 @@ func TestDeviceFolders(t *testing.T) {
 		t.Fatal(e)
 	}
 	pick("media")
-	pick("Исключить")
-	if err := os.WriteFile(filepath.Join(base, "media", "demo"), []byte("demo"), 0600); err != nil {
-		t.Fatal(err)
+	if m.top().nav != 1 || m.top().current().key != "folder-path" {
+		t.Fatal("expected only the folder path")
 	}
-	pick("+")
-	pick("demo")
-	wait()
-	cfg, err := load(m.home)
-	if err != nil || len(cfg.Shares[mediaID].Exclude) > 0 || !slices.Equal(cfg.Shares[mediaID].PeerExclude[addr], []string{"demo"}) || m.top().current().name != "demo" {
-		t.Fatal(cfg, err)
-	}
-	pick("demo")
-	pick("−")
-	m.open()
-	wait()
-	cfg, err = load(m.home)
-	if err != nil || len(cfg.Shares[mediaID].PeerExclude) > 0 {
-		t.Fatal(cfg, err)
-	}
-	m.back()
 	m.back()
 	m.back()
 	m.back()
