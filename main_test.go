@@ -151,7 +151,7 @@ func TestLoopback(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 2)
 	for _, h := range []string{a, c} {
-		go func() { done <- execute(ctx, h, []string{"start"}) }()
+		go func() { done <- command(ctx, h, []string{"start"}, os.Stdout, nil, func() error { return nil }) }()
 	}
 	defer func() {
 		cancel()
@@ -176,6 +176,28 @@ func TestLoopback(t *testing.T) {
 		}
 	}
 	await(filepath.Join(docs, "documents", "file"), "documents")
+	keyC, err := readKey(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connected := entry{key: "peer:" + address(keyC), name: "Ноутбук"}
+	offline := entry{key: "peer:" + address(keyB), name: "Телефон"}
+	deadline := time.Now().Add(6 * time.Second)
+	for {
+		snapshot := readDiagnostics(a, true)
+		connected.showConnection(snapshot)
+		offline.showConnection(snapshot)
+		if connected.tone == [3]int{40, 200, 70} && offline.tone == [3]int{230, 40, 40} {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("unexpected device status: %+v", snapshot)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if connected.label() != "● Ноутбук" || offline.label() != "● Телефон" {
+		t.Fatal("device labels")
+	}
 	if err := os.WriteFile(filepath.Join(docs, "documents", "file"), []byte("changed"), 0600); err != nil {
 		t.Fatal(err)
 	}

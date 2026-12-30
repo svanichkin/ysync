@@ -90,8 +90,9 @@ type Session struct {
 	rpc  *rpc
 	done chan struct{}
 
-	nth    uint64      // of the node's
-	closed atomic.Bool // by us: it is ending
+	nth     uint64      // of the node's
+	closed  atomic.Bool // by us: it is ending
+	greeted atomic.Bool // accepted the peer’s hello
 
 	news    chan struct{} // the peer has changed something
 	toTell  chan struct{} // so have we
@@ -99,6 +100,21 @@ type Session struct {
 	pending map[string]bool // the collections to tell of
 	pulling chan struct{}   // holds one while a Pull is at it: they take turns
 	key     []byte          // the peer's, as it said first
+}
+
+// OnlineDevices returns paired devices with at least one open session
+// that has completed a valid hello. It does not imply all data is synced.
+func (n *Node) OnlineDevices() []string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	var online []string
+	for s := range n.sessions {
+		if n.devices[s.peer] && s.greeted.Load() && !s.closed.Load() {
+			online = append(online, s.peer)
+		}
+	}
+	slices.Sort(online)
+	return slices.Compact(online)
 }
 
 // Connect begins a session over conn with the device at the address peer, for
@@ -270,7 +286,11 @@ func (s *Session) met(key []byte) error {
 	if !same {
 		return errors.New("yggsync: the peer has said another key before")
 	}
-	return s.node.learn(s.peer, key)
+	if err := s.node.learn(s.peer, key); err != nil {
+		return err
+	}
+	s.greeted.Store(true)
+	return nil
 }
 
 func (s *Session) answer(ctx context.Context, method string, params json.RawMessage) (any, error) {

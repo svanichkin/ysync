@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/yggdrasil-network/yggdrasil-go/src/core"
@@ -20,13 +22,18 @@ func activePeers(peers []core.PeerInfo) int {
 	return count
 }
 
+type diagnostics struct {
+	Peers  int
+	Online []string
+}
+
 // Publish only changes, and stop polling before the network closes.
-func reportPeers(home string, peers func() []core.PeerInfo) func() {
+func reportPeers(home string, count func() int, online func() []string) func() {
 	path := filepath.Join(home, "daemon.peers")
-	last := -1
+	last := diagnostics{Peers: -1}
 	update := func() {
-		n := activePeers(peers())
-		if n == last {
+		next := diagnostics{count(), online()}
+		if next.Peers == last.Peers && slices.Equal(next.Online, last.Online) {
 			return
 		}
 		tmp, err := os.CreateTemp(home, ".peers-*")
@@ -34,9 +41,9 @@ func reportPeers(home string, peers func() []core.PeerInfo) func() {
 			return
 		}
 		defer os.Remove(tmp.Name())
-		_, err = tmp.WriteString(strconv.Itoa(n))
+		err = json.NewEncoder(tmp).Encode(next)
 		if closeErr := tmp.Close(); err == nil && closeErr == nil && os.Rename(tmp.Name(), path) == nil {
-			last = n
+			last = next
 		}
 	}
 	update()
@@ -57,27 +64,39 @@ func reportPeers(home string, peers func() []core.PeerInfo) func() {
 	return func() { close(stop); <-done; os.Remove(path) }
 }
 
-func (e *entry) refreshPeers(home string, on bool) {
-	e.mark = "●"
-	e.name = "Пиры: —"
-	e.tone = [3]int{128, 128, 128}
+func readDiagnostics(home string, on bool) *diagnostics {
 	if !on {
+		return nil
+	}
+	if waitingForSetup(home) {
+		return &diagnostics{}
+	}
+	b, err := os.ReadFile(filepath.Join(home, "daemon.peers"))
+	var d diagnostics
+	if err != nil || json.Unmarshal(b, &d) != nil || d.Peers < 0 {
+		return nil
+	}
+	return &d
+}
+
+func (e *entry) showConnection(d *diagnostics) {
+	e.mark = "●"
+	e.tone = [3]int{128, 128, 128}
+	if e.key == "peers" {
+		e.name = "Пиры: —"
+	}
+	if d == nil {
 		return
 	}
-	count := 0
-	if !waitingForSetup(home) {
-		b, err := os.ReadFile(filepath.Join(home, "daemon.peers"))
-		if err != nil {
-			return
-		}
-		count, err = strconv.Atoi(string(b))
-		if err != nil || count < 0 {
-			return
-		}
+	var on bool
+	if e.key == "peers" {
+		e.name = fmt.Sprintf("Пиры: %d", d.Peers)
+		on = d.Peers > 0
+	} else {
+		_, on = slices.BinarySearch(d.Online, strings.TrimPrefix(e.key, "peer:"))
 	}
-	e.name = fmt.Sprintf("Пиры: %d", count)
 	e.tone = [3]int{230, 40, 40}
-	if count > 0 {
+	if on {
 		e.tone = [3]int{40, 200, 70}
 	}
 }

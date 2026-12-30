@@ -23,10 +23,10 @@ func TestDiagnosticPeers(t *testing.T) {
 }
 func awaitPeerCount(t *testing.T, home, label string, tone [3]int) {
 	t.Helper()
-	var e entry
+	e := entry{key: "peers"}
 	deadline := time.Now().Add(6 * time.Second)
 	for {
-		e.refreshPeers(home, true)
+		e.showConnection(readDiagnostics(home, true))
 		if e.label() == label && e.tone == tone {
 			return
 		}

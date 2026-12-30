@@ -292,6 +292,7 @@ func (e *entry) indicator(on bool, err error) {
 }
 func (m *classic) refresh() {
 	on, err := running(m.home)
+	diag := readDiagnostics(m.home, on)
 	var visit func(*column)
 	visit = func(c *column) {
 		for i := range c.items {
@@ -304,11 +305,15 @@ func (m *classic) refresh() {
 					m.navigation(e.child, false)
 				}
 			case "peers":
-				e.refreshPeers(m.home, on)
+				e.showConnection(diag)
 			case "autostart":
 				e.indicator(autostart(m.home, "status"))
 			case "finder":
 				e.indicator(finderSetting(m.home, "status"))
+			default:
+				if strings.HasPrefix(e.key, "peer:") {
+					e.showConnection(diag)
+				}
 			}
 			if e.child != nil {
 				visit(e.child)

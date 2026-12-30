@@ -71,7 +71,8 @@ func (m *classic) init() {
 	m.navigation(folders, false, entry{name: "+", tone: [3]int{40, 200, 70}, run: m.chooseFolder})
 	devices := new(column)
 	m.addressMenu(devices, "Мой адрес", address(key))
-	m.devicesMenu(devices, cfg)
+	snapshot := readDiagnostics(m.home, on)
+	m.devicesMenu(devices, cfg, snapshot)
 	root.add("Устройства", devices, nil)
 	settings := new(column)
 	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
@@ -81,7 +82,7 @@ func (m *classic) init() {
 	}
 	diag := new(column)
 	peers := entry{key: "peers"}
-	peers.refreshPeers(m.home, on)
+	peers.showConnection(snapshot)
 	diag.items = append(diag.items, peers)
 	m.sub(settings, "Диагностика", diag)
 	m.sub(root, "Настройки", settings)

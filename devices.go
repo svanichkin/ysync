@@ -152,7 +152,7 @@ func editDevice(ctx context.Context, home string, n *y.Node, a []string) error {
 	return usage("device")
 }
 
-func (m *classic) devicesMenu(c *column, cfg config) {
+func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 	peers, err := y.SavedDevices(filepath.Join(m.home, "state"))
 	if err != nil {
 		c.add("Ошибка списка устройств", nil, func() { m.message(err.Error()) })
@@ -199,7 +199,9 @@ func (m *classic) devicesMenu(c *column, cfg config) {
 		}
 		m.navigation(card, false, remove)
 		c.add(clean(label), card, nil)
-		c.items[len(c.items)-1].key = "peer:" + addr
+		item := &c.items[len(c.items)-1]
+		item.key = "peer:" + addr
+		item.showConnection(snapshot)
 	}
 	add := new(column)
 	var raw, label string

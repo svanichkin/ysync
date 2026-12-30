@@ -209,6 +209,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 		}
 	}
 	cfg := y.Config{Exclude: c.filters(), Shared: c.shared(), Key: key, Address: addr, Dir: filepath.Join(home, "state"), OnError: func(name, k string, e error) { log.Printf("%s %q: %v", name, k, e) }}
+	var peerCount func() int
 	if cmd == "start" || cmd == "sync" {
 		if len(a) != 0 {
 			return usage(cmd)
@@ -221,10 +222,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 			return e
 		}
 		defer func() { err = errors.Join(err, net.Close()) }()
-		if ready != nil {
-			stop := reportPeers(home, net.Core.GetPeers)
-			defer stop()
-		}
+		peerCount = func() int { return activePeers(net.Core.GetPeers()) }
 		cfg.Network = net
 	}
 	n, err := y.Open(cfg)
@@ -340,6 +338,8 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 	switch cmd {
 	case "start":
 		if ready != nil {
+			stopReport := reportPeers(home, peerCount, n.OnlineDevices)
+			defer stopReport()
 			if e := ready(); e != nil {
 				return e
 			}
