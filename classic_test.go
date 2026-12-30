@@ -8,6 +8,23 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
+func linkTestDevice(t *testing.T, home string) string {
+	t.Helper()
+	other := t.TempDir()
+	if err := initHome(other); err != nil {
+		t.Fatal(err)
+	}
+	key, err := readKey(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := address(key)
+	if err := execute(t.Context(), home, []string{"device", "add", addr, "Ноутбук"}); err != nil {
+		t.Fatal(err)
+	}
+	return addr
+}
+
 func TestClassicNavigation(t *testing.T) {
 	s := tcell.NewSimulationScreen("UTF-8")
 	if err := s.Init(); err != nil {
@@ -18,6 +35,7 @@ func TestClassicNavigation(t *testing.T) {
 	if err := initHome(m.home); err != nil {
 		t.Fatal(err)
 	}
+	linkTestDevice(t, m.home)
 	m.init()
 	key := func(k tcell.Key) { m.key(tcell.NewEventKey(k, 0, 0)) }
 	s.SetSize(96, 24)
@@ -45,12 +63,10 @@ func TestClassicNavigation(t *testing.T) {
 	if m.stack[0].current().name != "Устройства" || m.top().current().name != "Мой адрес" {
 		t.Fatal("devices")
 	}
-	key(tcell.KeyLeft)
 	key(tcell.KeyDown)
 	key(tcell.KeyRight)
-	key(tcell.KeyDown)
 	key(tcell.KeyRight)
-	if len(m.stack) != 3 || m.top().nav != 0 || m.top().current().name != "+" {
+	if len(m.stack) != 4 || m.top().nav != 0 || m.top().current().name != "+" {
 		t.Fatal("folder list")
 	}
 	t.Setenv("HOME", t.TempDir())
@@ -73,7 +89,7 @@ func TestClassicNavigation(t *testing.T) {
 		t.Fatal("back to folders")
 	}
 	key(tcell.KeyEsc)
-	if len(m.stack) != 3 {
+	if len(m.stack) != 4 {
 		t.Fatal("back")
 	}
 }
@@ -241,13 +257,17 @@ func TestSyncList(t *testing.T) {
 	if err := save(m.home, config{Shares: map[string]share{"a": {Path: a, Policy: "auto"}, "b": {Path: b, Policy: "auto"}}}); err != nil {
 		t.Fatal(err)
 	}
+	linkTestDevice(t, m.home)
 	m.init()
-	m.finish(menuResult{args: []string{"share", "b", b}})
+	m.focusChild("Устройства")
+	m.focusChild("Ноутбук")
+	m.focusChild("Синхронизировать")
+	m.move(1)
 	c := m.top()
 	if c.nav != 2 || len(c.items) != 5 || c.pos != 1 {
 		t.Fatal("folder list layout")
 	}
-	for i, want := range []string{"Папка А", "Папка Б", "+", "<", "x"} {
+	for i, want := range []string{shortPath(a), shortPath(b), "+", "<", "x"} {
 		if c.items[i].name != want {
 			t.Fatal(i, c.items[i].name)
 		}
@@ -336,11 +356,15 @@ func TestFolderReturnToList(t *testing.T) {
 			if m.top().current().name != "+" || m.stack[0].current().name != "Устройства" {
 				t.Fatal("initial device setup")
 			}
-			m.back()
-			m.focusChild("Настройки")
-			m.focusChild("Папки")
+			linkTestDevice(t, m.home)
+			m.init()
+			m.focusChild("Устройства")
+			m.focusChild("Ноутбук")
+			m.focusChild("Синхронизировать")
 			list := m.top()
-			m.startBrowser(base, m.addFolder)
+			t.Setenv("HOME", base)
+			t.Setenv("USERPROFILE", base)
+			m.open()
 			m.move(1)
 			m.open()
 			if m.top().path != first {
@@ -359,7 +383,7 @@ func TestFolderReturnToList(t *testing.T) {
 				m.top().pos = m.top().nav + 1
 				m.open()
 			case "back":
-				for len(m.stack) > 3 {
+				for len(m.stack) > 4 {
 					c := m.top()
 					c.pos = c.nav
 					m.open()
@@ -386,7 +410,7 @@ func TestFolderReturnToList(t *testing.T) {
 			case <-time.After(3 * time.Second):
 				t.Fatal("selection not saved")
 			}
-			if len(m.stack) != 3 || m.top().current().name != "9p2000" || m.shift >= 0 || m.at != before {
+			if len(m.stack) != 4 || m.top().current().key != "share:9p2000" || m.top().current().mark != "✓" || m.shift >= 0 || m.at != before {
 				t.Fatal("unexpected forward navigation")
 			}
 			cfg, err := load(m.home)
@@ -406,7 +430,7 @@ func TestSettingsWithoutProfile(t *testing.T) {
 	m.init()
 	m.focusChild("Настройки")
 	c := m.top()
-	if c.nav != 3 || c.items[0].name != "Конфликты" || c.items[1].name != "Папки" || c.items[2].name != "Диагностика" {
+	if c.nav != 2 || c.items[0].name != "Конфликты" || c.items[1].name != "Диагностика" {
 		t.Fatal(c.items)
 	}
 	m.message("Первая\n\n  \nВторая")

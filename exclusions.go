@@ -9,18 +9,9 @@ import (
 
 func (m *classic) exclusionMenu(parent *column, name string, s share, peer string) {
 	c := new(column)
-	paths := s.Exclude
-	if peer != "" {
-		paths = s.PeerExclude[peer]
-		s.Exclude = append(slices.Clone(s.Exclude), paths...)
-	}
-	change := func(action, p string) {
-		args := []string{action, name, p}
-		if peer != "" {
-			args = []string{"device", action, peer, name, p, s.Path}
-		}
-		m.execute(args)
-	}
+	paths := s.PeerExclude[peer]
+	s.Exclude = append(slices.Clone(s.Exclude), paths...)
+	change := func(action, p string) { m.execute([]string{"device", action, peer, name, p, s.Path}) }
 	for _, p := range paths {
 		detail := new(column)
 		m.navigation(detail, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() { change("unexclude", p) }})

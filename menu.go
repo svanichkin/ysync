@@ -61,14 +61,10 @@ func (m *classic) init() {
 	m.daemonItems(d, on)
 	m.sub(root, "Демон", d)
 	root.items[len(root.items)-1].key = "daemon"
-	folders := new(column)
 	perFolder := new(column)
-	exclusions := new(column)
 	for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
-		m.folderMenu(folders, perFolder, name, cfg.Shares[name], cfg.Rules)
-		m.exclusionMenu(exclusions, name, cfg.Shares[name], "")
+		m.folderRules(perFolder, name, cfg.Shares[name], cfg.Rules)
 	}
-	m.navigation(folders, false, entry{name: "+", tone: [3]int{40, 200, 70}, run: m.chooseFolder})
 	devices := new(column)
 	m.addressMenu(devices, "Мой адрес", address(key))
 	snapshot := readDiagnostics(m.home, on)
@@ -76,10 +72,6 @@ func (m *classic) init() {
 	root.add("Устройства", devices, nil)
 	settings := new(column)
 	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil, perFolder), nil)
-	settings.add("Папки", folders, nil)
-	if len(cfg.Shares) > 0 {
-		m.sub(settings, "Исключить", exclusions)
-	}
 	diag := new(column)
 	peers := entry{key: "peers"}
 	peers.showConnection(snapshot)
@@ -94,9 +86,7 @@ func (m *classic) init() {
 	root.items[len(root.items)-1].icon = ">"
 	m.navigation(root, true)
 }
-func (m *classic) folderMenu(parent, perFolder *column, name string, s share, general folder.Rules) {
-	c := new(column)
-	c.add(shortPath(s.Path), nil, func() { m.message(s.Path) })
+func (m *classic) folderRules(perFolder *column, name string, s share, general folder.Rules) {
 	policies := new(column)
 	local := s.localRules()
 	m.command(policies, "Общие правила", "policy", name, "auto")
@@ -113,13 +103,6 @@ func (m *classic) folderMenu(parent, perFolder *column, name string, s share, ge
 	}
 	m.sub(perFolder, filepath.Base(s.Path), policies)
 	perFolder.items[len(perFolder.items)-1].key = "share:" + name
-	m.command(c, "Конфликты", "conflicts", name)
-	c.items[len(c.items)-1].icon = ">"
-	m.navigation(c, false, entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() {
-		m.execute([]string{"unshare", name, s.Path})
-	}})
-	parent.add(filepath.Base(s.Path), c, nil)
-	parent.items[len(parent.items)-1].key = "share:" + name
 }
 
 func (m *classic) focusChild(label string) {
@@ -202,28 +185,9 @@ func (m *classic) finish(r menuResult) {
 	old := m.stack
 	m.init()
 	m.refresh()
-	switch r.args[0] {
-	case "init":
+	if r.args[0] == "init" {
 		m.focusChild("Устройства")
 		m.top().pos = m.top().nav
-		return
-	case "share", "unshare":
-		m.focusChild("Настройки")
-		m.focusChild("Папки")
-		list := m.top()
-		if r.args[0] == "unshare" {
-			if len(old) >= len(m.stack) {
-				list.pos = min(old[len(m.stack)-1].pos, max(0, list.nav-1))
-			}
-			m.slide(old[len(old)-1], -1)
-		} else {
-			for j, item := range list.items {
-				if item.key == "share:"+r.args[1] {
-					list.pos = j
-					break
-				}
-			}
-		}
 		return
 	}
 	for _, prev := range old {
@@ -247,10 +211,7 @@ func (m *classic) finish(r menuResult) {
 			return
 		}
 		if prev.current().key == "add-exclusion" {
-			path := r.args[2]
-			if r.args[0] == "device" {
-				path = r.args[4]
-			}
+			path := r.args[4]
 			c.pos = max(0, slices.IndexFunc(c.items, func(e entry) bool { return e.key == "exclude:"+path }))
 			return
 		}

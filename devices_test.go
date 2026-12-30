@@ -142,7 +142,31 @@ func TestDeviceFolders(t *testing.T) {
 	}
 	m.back()
 	m.back()
+	card := m.top()
+	for i, want := range []string{"−", "<", "x"} {
+		if card.items[card.nav+i].name != want {
+			t.Fatal("device footer")
+		}
+	}
 	pick("−")
+	if m.armed == nil || m.armed.confirm != "✓" || m.busy {
+		t.Fatal("missing confirmation")
+	}
+	m.move(1)
+	m.move(-1)
+	if m.armed != nil {
+		t.Fatal("selection should cancel")
+	}
+	m.open()
+	m.back()
+	if m.armed != nil || m.busy {
+		t.Fatal("back should cancel")
+	}
+	m.open()
+	pick("−")
+	if m.busy {
+		t.Fatal("premature removal")
+	}
 	m.open()
 	wait()
 	if len(m.stack) != 2 || m.top().nav != 1 {

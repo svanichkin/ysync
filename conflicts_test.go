@@ -30,9 +30,6 @@ func TestFolderConflictList(t *testing.T) {
 		}
 	}
 	m.init()
-	for _, label := range []string{"Настройки", "Папки", "alpha"} {
-		m.focusChild(label)
-	}
 	wait := func() {
 		t.Helper()
 		for m.busy {
@@ -49,11 +46,7 @@ func TestFolderConflictList(t *testing.T) {
 		}
 	}
 	card := m.top()
-	m.move(1)
-	if card.current().name != "Конфликты" {
-		t.Fatal(card.current())
-	}
-	m.open()
+	m.execute([]string{"conflicts", "alpha"})
 	wait()
 	if m.top().nav != 1 || m.top().current().name != "a b.txt" {
 		t.Fatal(m.top().items)

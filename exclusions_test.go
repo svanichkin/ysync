@@ -24,7 +24,16 @@ func TestExclusionMenu(t *testing.T) {
 	if err := execute(m.ctx, m.home, []string{"share", "remote", root, "notes"}); err != nil {
 		t.Fatal(err)
 	}
+	addr := linkTestDevice(t, m.home)
+	if err := execute(m.ctx, m.home, []string{"device", "allow", addr, "remote"}); err != nil {
+		t.Fatal(err)
+	}
 	m.init()
+	m.focusChild("Настройки")
+	if m.top().nav != 2 || m.top().items[0].name != "Конфликты" || m.top().items[1].name != "Диагностика" {
+		t.Fatal(m.top().items)
+	}
+	m.back()
 	pick := func(label string) {
 		t.Helper()
 		for i, e := range m.top().items {
@@ -53,11 +62,12 @@ func TestExclusionMenu(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := cfg.Shares["remote"]
-		if !slices.Equal(s.Include, []string{"notes"}) || !slices.Equal(s.Exclude, excluded) || len(m.stack) != 4 || s.skip("notes/.test file", false) != (len(excluded) > 0) {
+		if !slices.Equal(s.Include, []string{"notes"}) || len(s.Exclude) != 0 || !slices.Equal(s.PeerExclude[addr], excluded) || len(m.stack) != 5 || s.skip("notes/.test file", false) {
 			t.Fatal(s, len(m.stack))
 		}
 	}
-	pick("Настройки")
+	pick("Устройства")
+	pick("Ноутбук")
 	pick("Исключить")
 	pick("9p2000")
 	for _, tc := range []struct{ choice, path string }{{".test file", "notes/.test file"}, {"✓", "notes"}} {

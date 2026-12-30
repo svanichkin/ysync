@@ -16,7 +16,6 @@ func shortPath(path string) string {
 	}
 	return path
 }
-func (m *classic) chooseFolder() { m.chooseFolderFor(m.addFolder) }
 func (m *classic) chooseFolderFor(choose func(string)) {
 	dir, err := os.UserHomeDir()
 	if err != nil {
@@ -33,10 +32,6 @@ func suggestedID(dir string) string {
 	}
 	sum := sha256.Sum256([]byte(base))
 	return fmt.Sprintf("folder-%x", sum[:6])
-}
-
-func (m *classic) addFolder(dir string) {
-	m.execute([]string{"share", suggestedID(dir), dir})
 }
 
 // Only the last ticked directory is submitted on exit from the chooser.
