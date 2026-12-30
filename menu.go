@@ -122,7 +122,7 @@ func (m *classic) init() {
 	}
 	m.sub(root, "Сеть", net)
 	settings := new(column)
-	m.sub(settings, "Конфликты", m.rulesMenu("@", cfg.Rules, nil))
+	settings.add("Конфликты", m.rulesMenu("@", cfg.Rules, nil), nil)
 	m.sub(root, "Настройки", settings)
 	summary := new(column)
 	summary.add("Профиль", nil, func() { m.message(overview(m.home)) })

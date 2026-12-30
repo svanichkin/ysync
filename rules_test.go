@@ -131,3 +131,39 @@ func TestExternalProgram(t *testing.T) {
 		t.Fatal("ignored failure")
 	}
 }
+
+func TestConflictMenuFooter(t *testing.T) {
+	m := classic{home: t.TempDir(), ctx: t.Context()}
+	if err := initHome(m.home); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := execute(m.ctx, m.home, []string{"share", "notes", dir}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range [][]string{{"Настройки", "Конфликты"}, {"Синхронизировать", filepath.Base(dir), "Конфликты", "Свои правила"}} {
+		m.init()
+		for _, label := range path {
+			c := m.top()
+			for i, e := range c.items {
+				if e.name == label {
+					c.pos = i
+					break
+				}
+			}
+			if c.current().name != label {
+				t.Fatalf("missing %s", label)
+			}
+			m.open()
+		}
+		c := m.top()
+		for i, e := range c.items {
+			if i < c.nav && (e.name == "+" || e.name == "<" || e.name == "x") {
+				t.Errorf("%v: unexpected %q above divider", path, e.name)
+			}
+		}
+		if len(c.items) != c.nav+3 || c.items[c.nav].name != "+" || c.items[c.nav+1].name != "<" || c.items[c.nav+2].name != "x" {
+			t.Errorf("%v: expected + < x below divider", path)
+		}
+	}
+}
