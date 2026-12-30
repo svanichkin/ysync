@@ -150,6 +150,13 @@ func startSession(ctx context.Context, home string, c *config, info *log.Logger,
 	if err != nil {
 		return nil, nil, err
 	}
+	// A device edit may have completed between the supervisor read and
+	// session.lock. Never restart a session with an obsolete grant.
+	latest, err := load(home)
+	if err != nil || !reflect.DeepEqual(latest.shared(), c.shared()) {
+		session.Close()
+		return nil, nil, errBusy
+	}
 	run, cancel := context.WithCancel(ctx)
 	result := make(chan error, 1)
 	go func() {

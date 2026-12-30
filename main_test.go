@@ -87,7 +87,8 @@ func TestLoopback(t *testing.T) {
 	run(a, "init")
 	run(b, "init")
 	run(c, "init")
-	for _, pair := range [][2]string{{a, b}, {b, a}, {a, c}, {c, a}, {b, c}, {c, b}} {
+	pairs := [][2]string{{a, b}, {b, a}, {a, c}, {c, a}, {b, c}, {c, b}}
+	for _, pair := range pairs {
 		key, err := readKey(pair[1])
 		if err != nil {
 			t.Fatal(err)
@@ -97,6 +98,30 @@ func TestLoopback(t *testing.T) {
 	run(a, "share", "vault", x)
 	run(b, "share", "vault", z, "media")
 	run(c, "share", "vault", docs, "documents")
+	for _, pair := range pairs {
+		key, err := readKey(pair[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		run(pair[0], "device", "allow", address(key), "vault")
+	}
+	privateA, privateB, privateC := t.TempDir(), t.TempDir(), t.TempDir()
+	run(a, "share", "private", privateA)
+	run(b, "share", "private", privateB)
+	run(c, "share", "private", privateC)
+	for _, pair := range [][2]string{{a, b}, {b, a}, {c, a}, {c, b}} {
+		key, err := readKey(pair[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		run(pair[0], "device", "allow", address(key), "private")
+	}
+	if err := os.WriteFile(filepath.Join(privateA, "secret"), []byte("ab"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(privateC, "other"), []byte("c"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	for _, p := range []string{"media", "documents"} {
 		if err := os.Mkdir(filepath.Join(x, p), 0700); err != nil {
 			t.Fatal(err)
@@ -158,6 +183,12 @@ func TestLoopback(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(z, "documents")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("filter: %v", err)
+	}
+	await(filepath.Join(privateB, "secret"), "ab")
+	for _, p := range []string{filepath.Join(privateC, "secret"), filepath.Join(privateA, "other"), filepath.Join(privateB, "other")} {
+		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("unexpected exchange %s: %v", p, err)
+		}
 	}
 	run(b, "verify")
 }

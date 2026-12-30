@@ -32,8 +32,10 @@ const help = `ysync [-home DIR] COMMAND
   autostart enable|disable|status  manage login startup for the current user
   init                            generate a device identity and config
   address                         print this device's Yggdrasil address
-  device add|remove ADDRESS       trust or forget a sync device
-  device list                     list trusted devices
+  device add|remove ADDRESS       link or forget a sync device
+  device share ADDRESS NAME DIR    add a new folder for just this peer
+  device allow|deny ADDRESS NAME   enable or disable a folder for a device
+  device list                     list linked devices
   listen add|remove URI           accept a Yggdrasil link, e.g. tcp://0.0.0.0:9200
   peer add|remove URI             connect to a Yggdrasil link
   share NAME DIRECTORY [PATH...]  share all or selected relative subtrees
@@ -203,7 +205,7 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 			}
 		}
 	}
-	cfg := y.Config{Key: key, Address: addr, Dir: filepath.Join(home, "state"), OnError: func(name, k string, e error) { log.Printf("%s %q: %v", name, k, e) }}
+	cfg := y.Config{Shared: c.shared(), Key: key, Address: addr, Dir: filepath.Join(home, "state"), OnError: func(name, k string, e error) { log.Printf("%s %q: %v", name, k, e) }}
 	if cmd == "start" || cmd == "sync" {
 		if len(a) != 0 {
 			return usage(cmd)
@@ -260,15 +262,7 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 			}
 			return nil
 		}
-		if len(a) == 2 {
-			switch a[0] {
-			case "add":
-				return n.Add(a[1])
-			case "remove":
-				return n.Remove(a[1])
-			}
-		}
-		return usage(cmd)
+		return editDevice(ctx, home, n, a)
 	}
 	switch cmd {
 	case "history":
@@ -340,7 +334,7 @@ func command(ctx context.Context, home string, args []string, snapshot *config, 
 		return serve(ctx, n, fs)
 	case "sync":
 		if len(n.Devices()) == 0 {
-			return errors.New("no trusted devices")
+			return errors.New("no linked devices")
 		}
 		return n.Sync(ctx)
 	case "verify":

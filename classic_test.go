@@ -294,10 +294,10 @@ func TestDeviceAddFooter(t *testing.T) {
 	}
 	m.open()
 	c := m.top()
-	if c.nav != 2 || len(c.items) != 5 {
+	if c.nav != 1 || c.apart != 0 || len(c.items) != 4 {
 		t.Fatal("device menu layout")
 	}
-	for i, want := range []string{"Мой адрес", "Доверенные", "+", "<", "x"} {
+	for i, want := range []string{"Мой адрес", "+", "<", "x"} {
 		if c.items[i].name != want {
 			t.Fatal(i, c.items[i].name)
 		}

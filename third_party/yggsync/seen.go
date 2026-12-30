@@ -240,7 +240,7 @@ func (n *Node) Status(name string) []Status {
 		return nil
 	}
 	var out []Status
-	devices := n.Devices()
+	devices := slices.DeleteFunc(n.Devices(), func(d string) bool { return !n.sharesWith(d, name) })
 	c.mu.Lock()
 	for _, d := range devices {
 		st := Status{Device: d, Behind: c.idx.had(d) < c.idx.top()}
@@ -264,7 +264,7 @@ func (n *Node) Copies(name, key string) []string {
 	if c == nil {
 		return nil
 	}
-	devices := n.Devices()
+	devices := slices.DeleteFunc(n.Devices(), func(d string) bool { return !n.sharesWith(d, name) })
 	c.mu.Lock()
 	defer c.unlock()
 	e := c.idx.entries[key]

@@ -26,6 +26,7 @@ type config struct {
 	Listen []string         `json:"listen,omitempty"`
 }
 type share struct {
+	Devices []string     `json:"devices,omitempty"`
 	Rules   folder.Rules `json:"conflictRules,omitempty"`
 	Path    string       `json:"path"`
 	Include []string     `json:"include,omitempty"`

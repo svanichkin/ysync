@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"maps"
+	"net/netip"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -31,11 +32,7 @@ func (m *classic) formColumn(args []string, fields ...string) *column {
 	for i, label := range fields {
 		c.items = append(c.items, entry{name: label, field: &values[i]})
 	}
-	submit := "Применить"
-	if args[0] == "device" {
-		submit = "Доверять · все папки"
-	}
-	c.add(submit, nil, func() {
+	c.add("Применить", nil, func() {
 		cmd := slices.Clone(args)
 		for i, v := range values {
 			v = strings.TrimSpace(v)
@@ -107,9 +104,7 @@ func (m *classic) init() {
 		}
 		m.message(fmt.Sprint(address(key)))
 	})
-	m.command(devices, "Доверенные", "device", "list")
-	addDevice := m.formColumn([]string{"device", "add"}, "Адрес")
-	m.navigation(devices, false, entry{name: "+", tone: [3]int{40, 200, 70}, child: addDevice})
+	m.devicesMenu(devices, cfg)
 	root.add("Устройства", devices, nil)
 	net := new(column)
 	for _, group := range []struct {
@@ -186,22 +181,6 @@ func (m *classic) finish(r menuResult) {
 		}
 		m.message(r.text)
 		return
-	case "device":
-		if r.args[1] == "list" {
-			if r.text == "" {
-				m.message("Нет доверенных устройств")
-				return
-			}
-			c := new(column)
-			for _, addr := range strings.Split(r.text, "\n") {
-				confirm := new(column)
-				m.command(confirm, "Забыть устройство", "device", "remove", addr)
-				m.sub(c, addr, confirm)
-			}
-			m.navigation(c, false)
-			m.push(c)
-			return
-		}
 	case "conflicts":
 		if r.text == "" {
 			m.message("Нет конфликтов")
@@ -266,6 +245,21 @@ func (m *classic) finish(r menuResult) {
 			break
 		}
 		c := m.top()
+		if r.args[0] == "device" && r.args[1] == "share" && prev.current().name == "+" {
+			c.pos = max(0, slices.IndexFunc(c.items, func(e entry) bool { return e.key == "share:"+r.args[3] }))
+			return
+		}
+		if r.args[0] == "device" && r.args[1] == "add" && prev.current().name == "+" {
+			addr, _ := netip.ParseAddr(r.args[2])
+			for j, e := range c.items {
+				if e.name == addr.String() && e.child != nil {
+					c.pos = j
+					m.push(e.child)
+					return
+				}
+			}
+			return
+		}
 		if r.args[0] == "exclude" && prev.current().key == "add-exclusion" {
 			c.pos = max(0, slices.IndexFunc(c.items, func(e entry) bool { return e.key == "exclude:"+r.args[2] }))
 			return

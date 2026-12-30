@@ -199,11 +199,24 @@ func (s *Session) Run(ctx context.Context) error {
 	}
 }
 
-// tell has every session tell its peer that c has changed.
+func (n *Node) sharesWith(peer, name string) bool {
+	return n.cfg.Shared == nil || slices.Contains(n.cfg.Shared[name], peer)
+}
+func (s *Session) collection(name string) *collection {
+	if !s.node.sharesWith(s.peer, name) {
+		return nil
+	}
+	return s.node.collection(name)
+}
+
+// tell notifies only the sessions sharing this collection.
 func (n *Node) tell(c *collection) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	for s := range n.sessions {
+		if !n.sharesWith(s.peer, c.name) {
+			continue
+		}
 		s.mu.Lock()
 		s.pending[c.name] = true
 		s.mu.Unlock()
@@ -233,7 +246,7 @@ func (s *Session) telling() {
 
 func (s *Session) hello() helloMsg {
 	// One whose source is away is not to be asked for now.
-	names := slices.DeleteFunc(s.node.names(), s.node.Waiting)
+	names := slices.DeleteFunc(s.node.names(), func(name string) bool { return !s.node.sharesWith(s.peer, name) || s.node.Waiting(name) })
 	return helloMsg{Proto: protocol, Collections: names, Key: s.node.public()}
 }
 
@@ -279,7 +292,7 @@ func (s *Session) answer(ctx context.Context, method string, params json.RawMess
 		if err := json.Unmarshal(params, &a); err != nil {
 			return nil, err
 		}
-		c := s.node.collection(a.Collection)
+		c := s.collection(a.Collection)
 		if c == nil {
 			return nil, &rpcError{codeFailed, "no such collection"}
 		}
@@ -294,7 +307,7 @@ func (s *Session) answer(ctx context.Context, method string, params json.RawMess
 		if err := json.Unmarshal(params, &m); err != nil {
 			return nil, err
 		}
-		c := s.node.collection(m.Collection)
+		c := s.collection(m.Collection)
 		if c == nil {
 			return nil, nil
 		}
@@ -313,7 +326,7 @@ func (s *Session) answer(ctx context.Context, method string, params json.RawMess
 		if err := json.Unmarshal(params, &a); err != nil {
 			return nil, err
 		}
-		c := s.node.collection(a.Collection)
+		c := s.collection(a.Collection)
 		if c == nil {
 			return nil, &rpcError{codeFailed, "no such collection"}
 		}
@@ -432,7 +445,7 @@ func (s *Session) Pull(ctx context.Context) error {
 	}
 	var errs []error
 	for _, name := range s.node.names() {
-		if c := s.node.collection(name); c != nil && !c.away.Load() && slices.Contains(h.Collections, name) {
+		if c := s.collection(name); c != nil && !c.away.Load() && slices.Contains(h.Collections, name) {
 			var err error
 			wait := 5 * time.Millisecond
 			for try := range 5 { // what changed there as we read is read again

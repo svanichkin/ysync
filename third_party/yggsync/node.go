@@ -42,6 +42,10 @@ import (
 
 // Config is what a Node is opened with.
 type Config struct {
+	// Shared lists direct peers per collection. A nil map permits all paired
+	// devices. With a non-nil map, missing entries permit no exchange.
+	// Open takes a snapshot. Both peers must allow the collection.
+	Shared map[string][]string
 	// Dir is the node's own folder: indexes, downloads not finished, and the
 	// key, if it is made here. Neither inside a folder that is synced nor
 	// around one.
@@ -285,6 +289,18 @@ var lockFile = disk.Lock // tests have it fail
 // Open is the node kept in cfg.Dir (made if need be). One Node at a time
 // may have it open (ErrInUse).
 func Open(cfg Config) (node *Node, err error) {
+	if cfg.Shared != nil {
+		shared := make(map[string][]string, len(cfg.Shared))
+		for name, peers := range cfg.Shared {
+			for _, peer := range peers {
+				if addr, ok := parse(peer); !ok || addr != peer {
+					return nil, fmt.Errorf("invalid canonical peer %q", peer)
+				}
+			}
+			shared[name] = slices.Clone(peers)
+		}
+		cfg.Shared = shared
+	}
 	if cfg.Key != nil && len(cfg.Key) != ed25519.PrivateKeySize {
 		return nil, errors.New("yggsync: the key is not an Ed25519 private key")
 	}

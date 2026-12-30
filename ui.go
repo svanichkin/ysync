@@ -51,6 +51,7 @@ type entry struct {
 	run             func()
 }
 type column struct {
+	apart    int
 	browser  *folderBrowser
 	path     string
 	minWidth int
@@ -286,10 +287,14 @@ func (m *classic) navigation(c *column, root bool, actions ...entry) {
 	c.items[len(c.items)-1].tone = [3]int{245, 140, 30}
 }
 func (c *column) slot(i int) int {
+	row := i
 	if i >= c.nav {
-		return i + 1
+		row++
 	}
-	return i
+	if c.apart > 0 && i >= c.apart {
+		row++
+	}
+	return row
 }
 func (e *entry) indicator(on bool, err error) {
 	e.mark = "●"

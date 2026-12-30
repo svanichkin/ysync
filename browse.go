@@ -16,13 +16,14 @@ func shortPath(path string) string {
 	}
 	return path
 }
-func (m *classic) chooseFolder() {
+func (m *classic) chooseFolder() { m.chooseFolderFor(m.addFolder) }
+func (m *classic) chooseFolderFor(choose func(string)) {
 	dir, err := os.UserHomeDir()
 	if err != nil {
 		m.message(err.Error())
 		return
 	}
-	m.startBrowser(dir, m.addFolder)
+	m.startBrowser(dir, choose)
 }
 
 func suggestedID(dir string) string {

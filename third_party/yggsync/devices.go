@@ -367,3 +367,22 @@ func (n *Node) learnAll(peer string, all keys, collection string, rs []Record, s
 	}
 	return n.saveLocked()
 }
+
+// SavedDevices reads the last durable device list without opening the node
+// or interrupting an active session.
+func SavedDevices(dir string) ([]string, error) {
+	s, err := loadSelf(dir)
+	if err != nil {
+		return nil, err
+	}
+	if s.Lost {
+		return nil, errLost
+	}
+	for _, d := range s.Devices {
+		if a, ok := parse(d); !ok || a != d {
+			return nil, fmt.Errorf("invalid saved device %q", d)
+		}
+	}
+	slices.Sort(s.Devices)
+	return s.Devices, nil
+}
