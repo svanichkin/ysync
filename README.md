@@ -1,6 +1,6 @@
 # ysync
 
-[Releases](https://github.com/svanichkin/ysync/releases) · [Builds](https://github.com/svanichkin/ysync/actions)
+[Releases](https://github.com/svanichkin/ysync/releases) · [Changelog](CHANGELOG.md) · [Builds](https://github.com/svanichkin/ysync/actions)
 
 ysync keeps folders in sync between your computers over [Yggdrasil](https://yggdrasil-network.github.io/). Each copy runs its own node. Pair devices by address, choose folders in the terminal, and leave the daemon running when you close the menu. You do not need a storage server or a separate Yggdrasil installation.
 

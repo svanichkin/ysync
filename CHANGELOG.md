@@ -1,0 +1,24 @@
+# Changelog
+
+Release dates follow GitHub Releases in UTC. The newest version comes first.
+
+## Unreleased
+
+## [0.0.2] - 2026-12-30
+
+First public release. The earlier [v0.0.1 tag](https://github.com/svanichkin/ysync/tree/v0.0.1) failed its release checks and has no published binaries.
+
+### Added
+
+- Pair computers by Yggdrasil address and share folders in both directions. Each recipient chooses where to store incoming folders.
+- Manage the background daemon and login startup from the terminal. The menu follows system language preferences and supports 20 locales.
+- Review pending conflicts, choose a resolution by file type or use a trusted external resolver.
+- Restore a previous file version from folder history, permanently discard local copies or reset interrupted downloads. Restored files and deletions propagate to connected devices.
+- Download archives for macOS, Linux and Windows, DEB and RPM packages for Linux, and a local WinGet manifest for each supported Windows architecture. Install on macOS with Homebrew.
+
+### Fixed since the v0.0.1 tag
+
+- Group and device name edits now wait briefly for background metadata writes. A concurrent save could previously report that the daemon was already running.
+- Separate WinGet manifests for x64, ARM64 and x86 replace the invalid combined manifest. Release builds validate each manifest against Microsoft's schema and check its ZIP digest.
+
+[0.0.2]: https://github.com/svanichkin/ysync/releases/tag/v0.0.2

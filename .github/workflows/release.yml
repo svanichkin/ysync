@@ -58,13 +58,22 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
           name: ysync
           path: dist
       - run: |
+          notes=(--generate-notes)
+          if python3 packaging/release-notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"; then
+            notes=(--notes-file "$RUNNER_TEMP/notes.md")
+          else
+            echo "::warning::No unique changelog entry. Using GitHub release notes."
+          fi
           cd dist
           sha256sum -c SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "ysync $GITHUB_REF_NAME" --generate-notes ./*
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "ysync $GITHUB_REF_NAME" "${notes[@]}" ./*
         env:
           GH_TOKEN: ${{ github.token }}
