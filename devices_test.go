@@ -66,16 +66,26 @@ func TestDeviceFolders(t *testing.T) {
 		}
 		learnDeviceName(m.home, addr, "Ноутбук")
 		m.refresh()
-		if title := m.top().items[0]; title.field != nil || title.name != "Ноутбук" || m.top().current().name != addr {
-			t.Fatal("expected read-only name and focused address")
+		if m.stack[1].current().name != "Ноутбук" || m.top().nav != 2 {
+			t.Fatal("device card")
 		}
+		for i, label := range []string{"Адрес", "Папки"} {
+			if e := m.top().items[i]; e.name != label || e.rightIcon() != ">" || e.field != nil {
+				t.Fatal(e)
+			}
+		}
+		pick("Адрес")
+		if m.top().nav != 1 || m.top().current().name != addr || m.top().current().rightIcon() != "⧉" {
+			t.Fatal("copy address")
+		}
+		m.back()
 		learnDeviceName(m.home, addr, "Дома")
 		m.refresh()
 		cfg, err := load(m.home)
-		if err != nil || cfg.Names[addr] != "Дома" || m.stack[1].current().name != "Дома" || m.top().items[0].name != "Дома" {
+		if err != nil || cfg.Names[addr] != "Дома" || m.stack[1].current().name != "Дома" || m.top().items[0].name != "Адрес" {
 			t.Fatal("remote rename", err)
 		}
-		pick("Синхронизировать")
+		pick("Папки")
 		for _, e := range m.top().items {
 			if e.mark != "" {
 				t.Fatal("unexpected grant")
@@ -137,7 +147,6 @@ func TestDeviceFolders(t *testing.T) {
 	if e := m.top().current(); e.key != "share:media" || e.mark != "✓" {
 		t.Fatal(e)
 	}
-	m.back()
 	pick("Исключить")
 	pick("media")
 	if err := os.WriteFile(filepath.Join(base, "media", "demo"), []byte("demo"), 0600); err != nil {
@@ -158,6 +167,7 @@ func TestDeviceFolders(t *testing.T) {
 	if err != nil || len(cfg.Shares["media"].PeerExclude) > 0 {
 		t.Fatal(cfg, err)
 	}
+	m.back()
 	m.back()
 	m.back()
 	card := m.top()

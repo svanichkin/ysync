@@ -231,14 +231,9 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 		c.apart = 1
 	}
 	for _, addr := range peers {
-		card := &column{apart: 1, pos: 1}
-		title := clean(cfg.Names[addr])
-		if title == "" {
-			title = "—"
-		}
-		card.add(title, nil, nil)
-		card.items[0].key = "device-title"
-		m.copyRow(card, addr, addr)
+		card, details := new(column), new(column)
+		m.copyRow(details, addr, addr)
+		m.sub(card, "Адрес", details)
 		folders, exclude := new(column), new(column)
 		for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
 			s := cfg.Shares[name]
@@ -259,15 +254,11 @@ func (m *classic) devicesMenu(c *column, cfg config, snapshot *diagnostics) {
 			m.chooseFolderFor(func(dir string) { m.execute([]string{"device", "share", addr, suggestedID(dir), dir}) })
 		}}
 		remove := entry{name: "−", tone: [3]int{230, 40, 40}, confirm: "✓", run: func() { m.execute([]string{"device", "remove", addr}) }}
-		m.navigation(folders, false, addFolder)
-		card.add("Синхронизировать", folders, nil)
 		if len(exclude.items) > 0 {
-			m.sub(card, "Исключить", exclude)
-		} else {
-			card.add("Исключить", nil, func() {
-				m.message("Сначала выберите папку в «Синхронизировать»")
-			})
+			m.sub(folders, "Исключить", exclude)
 		}
+		m.navigation(folders, false, addFolder)
+		card.add("Папки", folders, nil)
 		label := cfg.Names[addr]
 		if label == "" {
 			label = addr

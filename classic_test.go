@@ -64,9 +64,14 @@ func TestClassicNavigation(t *testing.T) {
 	}
 	key(tcell.KeyDown)
 	key(tcell.KeyRight)
-	if m.top().current().rightIcon() != "⧉" || m.top().items[0].field != nil {
-		t.Fatal("expected focus on address below read-only name")
+	if m.top().current().name != "Адрес" || m.top().current().rightIcon() != ">" {
+		t.Fatal("address submenu")
 	}
+	key(tcell.KeyRight)
+	if m.top().current().rightIcon() != "⧉" {
+		t.Fatal("copy address")
+	}
+	key(tcell.KeyLeft)
 	key(tcell.KeyDown)
 	key(tcell.KeyRight)
 	if len(m.stack) != 4 || m.top().nav != 0 || m.top().current().name != "+" {
@@ -267,7 +272,7 @@ func TestSyncList(t *testing.T) {
 	m.init()
 	m.focusChild("Устройства")
 	m.focusChild("Ноутбук")
-	m.focusChild("Синхронизировать")
+	m.focusChild("Папки")
 	m.move(1)
 	c := m.top()
 	if c.nav != 2 || len(c.items) != 5 || c.pos != 1 {
@@ -366,7 +371,7 @@ func TestFolderReturnToList(t *testing.T) {
 			m.init()
 			m.focusChild("Устройства")
 			m.focusChild("Ноутбук")
-			m.focusChild("Синхронизировать")
+			m.focusChild("Папки")
 			list := m.top()
 			t.Setenv("HOME", base)
 			t.Setenv("USERPROFILE", base)
