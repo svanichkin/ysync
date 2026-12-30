@@ -42,7 +42,7 @@
   "KeepNewer": "Säilytä uudempi",
   "KeepEarlier": "Säilytä vanhempi",
   "Stop": "Pysäytä",
-  "ClearHistory": "Tyhjennä historia",
+  "ClearHistory": "Poista kopiot",
   "ConfigError": "Asetusvirhe",
   "DeviceError": "Laitteita ei voi lukea",
   "FolderChanged": "Kansio on muuttunut",
@@ -89,5 +89,18 @@
   "DeleteOne": "Poistetaanko tämä kopio pysyvästi?",
   "Extension": "Anna tiedostopääte, esim. *.md",
   "Devices": "Laitteet",
-  "Unlinked": "Laitetta ei ole yhdistetty"
+  "Unlinked": "Laitetta ei ole yhdistetty",
+  "Changes": "Muutokset",
+  "SavedVersions": "Tallennetut versiot",
+  "Added": "Lisätty",
+  "Deleted": "Poistettu",
+  "LocalChange": "Muutettu",
+  "Received": "Vastaanotettu",
+  "Settled": "Ratkaistu",
+  "Author": "Tekijä",
+  "ReceivedFrom": "Lähettäjä",
+  "Older": "Vanhemmat muutokset",
+  "Warning": "Varoitus",
+  "Error": "Virhe",
+  "Information": "Tiedot"
 }

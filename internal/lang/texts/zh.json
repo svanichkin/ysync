@@ -42,7 +42,7 @@
   "KeepNewer": "保留较新版本",
   "KeepEarlier": "保留较早版本",
   "Stop": "停止",
-  "ClearHistory": "清空历史记录",
+  "ClearHistory": "清空副本",
   "ConfigError": "设置错误",
   "DeviceError": "无法读取设备列表",
   "FolderChanged": "文件夹已更改",
@@ -89,5 +89,18 @@
   "DeleteOne": "永久删除此副本？",
   "Extension": "请输入扩展名，例如 *.md",
   "Devices": "设备",
-  "Unlinked": "设备未配对"
+  "Unlinked": "设备未配对",
+  "Changes": "更改记录",
+  "SavedVersions": "保存的版本",
+  "Added": "已添加",
+  "Deleted": "已删除",
+  "LocalChange": "已更改",
+  "Received": "已接收",
+  "Settled": "已解决",
+  "Author": "作者",
+  "ReceivedFrom": "来源设备",
+  "Older": "更早的更改",
+  "Warning": "警告",
+  "Error": "错误",
+  "Information": "信息"
 }

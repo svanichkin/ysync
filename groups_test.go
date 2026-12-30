@@ -152,6 +152,15 @@ func TestGroupExchange(t *testing.T) {
 		t.Fatal("bind timeout")
 	}
 	await("file in local destination", func() bool { b, _ := os.ReadFile(filepath.Join(dest, "note")); return string(b) == "hello" })
+	await("incoming note in live journal", func() bool {
+		page, e := readChanges(ctx, b, fid, 0)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return slices.ContainsFunc(page.rows, func(v fileChange) bool {
+			return v.path == "note" && v.peer == aa && v.author == aa && v.style == addedStyle
+		})
+	})
 	cb, err = load(b)
 	if err != nil || len(cb.Shares) != 1 || cb.Shares[fid].Path == "" || cb.Shares[fid].groupFor(aa) != gid {
 		t.Fatal("unexpected shares", err)

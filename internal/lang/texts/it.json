@@ -42,7 +42,7 @@
   "KeepNewer": "Mantieni la più recente",
   "KeepEarlier": "Mantieni la precedente",
   "Stop": "Arresta",
-  "ClearHistory": "Cancella cronologia",
+  "ClearHistory": "Elimina copie",
   "ConfigError": "Errore di configurazione",
   "DeviceError": "Impossibile leggere i dispositivi",
   "FolderChanged": "Cartella modificata",
@@ -89,5 +89,18 @@
   "DeleteOne": "Eliminare definitivamente questa copia?",
   "Extension": "Inserisci un’estensione, ad esempio *.md",
   "Devices": "Dispositivi",
-  "Unlinked": "Dispositivo non associato"
+  "Unlinked": "Dispositivo non associato",
+  "Changes": "Modifiche",
+  "SavedVersions": "Versioni salvate",
+  "Added": "Aggiunto",
+  "Deleted": "Eliminato",
+  "LocalChange": "Modificato",
+  "Received": "Ricevuto",
+  "Settled": "Risolto",
+  "Author": "Autore",
+  "ReceivedFrom": "Ricevuto da",
+  "Older": "Modifiche precedenti",
+  "Warning": "Avviso",
+  "Error": "Errore",
+  "Information": "Informazione"
 }

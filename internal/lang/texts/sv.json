@@ -42,7 +42,7 @@
   "KeepNewer": "Behåll nyare",
   "KeepEarlier": "Behåll äldre",
   "Stop": "Stoppa",
-  "ClearHistory": "Rensa historik",
+  "ClearHistory": "Radera kopior",
   "ConfigError": "Konfigurationsfel",
   "DeviceError": "Kan inte läsa enheter",
   "FolderChanged": "Mappen har ändrats",
@@ -89,5 +89,18 @@
   "DeleteOne": "Radera kopian permanent?",
   "Extension": "Ange ett filtillägg, t.ex. *.md",
   "Devices": "Enheter",
-  "Unlinked": "Enheten är inte kopplad"
+  "Unlinked": "Enheten är inte kopplad",
+  "Changes": "Ändringar",
+  "SavedVersions": "Sparade versioner",
+  "Added": "Tillagd",
+  "Deleted": "Borttagen",
+  "LocalChange": "Ändrad",
+  "Received": "Mottagen",
+  "Settled": "Löst",
+  "Author": "Författare",
+  "ReceivedFrom": "Mottagen från",
+  "Older": "Äldre ändringar",
+  "Warning": "Varning",
+  "Error": "Fel",
+  "Information": "Information"
 }

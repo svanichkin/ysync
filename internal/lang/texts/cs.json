@@ -42,7 +42,7 @@
   "KeepNewer": "Ponechat novější",
   "KeepEarlier": "Ponechat starší",
   "Stop": "Zastavit",
-  "ClearHistory": "Vymazat historii",
+  "ClearHistory": "Odstranit kopie",
   "ConfigError": "Chyba nastavení",
   "DeviceError": "Nelze načíst zařízení",
   "FolderChanged": "Složka se změnila",
@@ -89,5 +89,18 @@
   "DeleteOne": "Trvale odstranit tuto kopii?",
   "Extension": "Zadejte příponu, například *.md",
   "Devices": "Zařízení",
-  "Unlinked": "Zařízení není spárováno"
+  "Unlinked": "Zařízení není spárováno",
+  "Changes": "Změny",
+  "SavedVersions": "Uložené verze",
+  "Added": "Přidáno",
+  "Deleted": "Odstraněno",
+  "LocalChange": "Změněno",
+  "Received": "Přijato",
+  "Settled": "Vyřešeno",
+  "Author": "Autor",
+  "ReceivedFrom": "Přijato od",
+  "Older": "Starší změny",
+  "Warning": "Varování",
+  "Error": "Chyba",
+  "Information": "Informace"
 }

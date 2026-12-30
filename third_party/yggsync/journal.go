@@ -135,6 +135,19 @@ func wholeLines(path string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	end, err := completePrefix(f, size)
+	if err != nil {
+		return 0, err
+	}
+	if end == size {
+		return end, nil
+	}
+	f.Close()
+	return end, os.Truncate(path, end)
+}
+
+// completePrefix excludes an unfinished append without modifying the journal.
+func completePrefix(f *os.File, size int64) (int64, error) {
 	end, b := size, make([]byte, 64<<10)
 	for end > 0 {
 		from := max(0, end-int64(len(b)))
@@ -148,11 +161,42 @@ func wholeLines(path string) (int64, error) {
 		}
 		end = from
 	}
-	if end == size {
-		return end, nil
+	return end, nil
+}
+
+// ReadHistory reads a point-in-time view of complete entries, even while a
+// daemon owns the state directory. Unlike Open it never repairs or truncates.
+func ReadHistory(dir string, key ed25519.PublicKey) iter.Seq2[Event, error] {
+	return func(yield func(Event, error) bool) {
+		if len(key) != ed25519.PublicKeySize {
+			yield(Event{}, errors.New("invalid device public key"))
+			return
+		}
+		f, err := os.Open(filepath.Join(dir, "journal.jsonl"))
+		if errors.Is(err, fs.ErrNotExist) {
+			return
+		}
+		if err != nil {
+			yield(Event{}, err)
+			return
+		}
+		defer f.Close()
+		st, err := f.Stat()
+		if err != nil {
+			yield(Event{}, err)
+			return
+		}
+		end, err := completePrefix(f, st.Size())
+		if err != nil {
+			yield(Event{}, err)
+			return
+		}
+		for e, err := range readEvents(io.NewSectionReader(f, 0, end), key, true) {
+			if !yield(e.Event, err) {
+				return
+			}
+		}
 	}
-	f.Close()
-	return end, os.Truncate(path, end)
 }
 
 type readEvent struct {

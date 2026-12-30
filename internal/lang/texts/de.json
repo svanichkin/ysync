@@ -42,7 +42,7 @@
   "KeepNewer": "Neuere behalten",
   "KeepEarlier": "Ältere behalten",
   "Stop": "Stoppen",
-  "ClearHistory": "Verlauf leeren",
+  "ClearHistory": "Kopien löschen",
   "ConfigError": "Konfigurationsfehler",
   "DeviceError": "Geräteliste nicht lesbar",
   "FolderChanged": "Ordner geändert",
@@ -89,5 +89,18 @@
   "DeleteOne": "Diese Kopie endgültig löschen?",
   "Extension": "Dateiendung eingeben, z. B. *.md",
   "Devices": "Geräte",
-  "Unlinked": "Gerät nicht gekoppelt"
+  "Unlinked": "Gerät nicht gekoppelt",
+  "Changes": "Änderungen",
+  "SavedVersions": "Versionen",
+  "Added": "Hinzugefügt",
+  "Deleted": "Gelöscht",
+  "LocalChange": "Geändert",
+  "Received": "Empfangen",
+  "Settled": "Gelöst",
+  "Author": "Autor",
+  "ReceivedFrom": "Empfangen von",
+  "Older": "Ältere Änderungen",
+  "Warning": "Warnung",
+  "Error": "Fehler",
+  "Information": "Information"
 }

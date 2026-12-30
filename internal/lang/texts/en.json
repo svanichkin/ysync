@@ -42,7 +42,7 @@
   "KeepNewer": "Keep newer",
   "KeepEarlier": "Keep earlier",
   "Stop": "Stop",
-  "ClearHistory": "Clear history",
+  "ClearHistory": "Clear copies",
   "ConfigError": "Configuration error",
   "DeviceError": "Cannot read devices",
   "FolderChanged": "The folder has changed",
@@ -89,5 +89,18 @@
   "DeleteOne": "Permanently delete this copy?",
   "Extension": "Enter an extension such as *.md",
   "Devices": "Devices",
-  "Unlinked": "Device not linked"
+  "Unlinked": "Device not linked",
+  "Changes": "Changes",
+  "SavedVersions": "Saved versions",
+  "Added": "Added",
+  "Deleted": "Deleted",
+  "LocalChange": "Changed",
+  "Received": "Received",
+  "Settled": "Resolved",
+  "Author": "Author",
+  "ReceivedFrom": "Received from",
+  "Older": "Older changes",
+  "Warning": "Warning",
+  "Error": "Error",
+  "Information": "Information"
 }

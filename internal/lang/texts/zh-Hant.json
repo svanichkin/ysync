@@ -42,7 +42,7 @@
   "KeepNewer": "保留較新版本",
   "KeepEarlier": "保留較早版本",
   "Stop": "停止",
-  "ClearHistory": "清除歷史記錄",
+  "ClearHistory": "清除副本",
   "ConfigError": "設定錯誤",
   "DeviceError": "無法讀取裝置清單",
   "FolderChanged": "資料夾已變更",
@@ -89,5 +89,18 @@
   "DeleteOne": "永久刪除這個副本？",
   "Extension": "請輸入副檔名，例如 *.md",
   "Devices": "裝置",
-  "Unlinked": "裝置未配對"
+  "Unlinked": "裝置未配對",
+  "Changes": "變更記錄",
+  "SavedVersions": "已儲存的版本",
+  "Added": "已新增",
+  "Deleted": "已刪除",
+  "LocalChange": "已變更",
+  "Received": "已接收",
+  "Settled": "已解決",
+  "Author": "作者",
+  "ReceivedFrom": "來源裝置",
+  "Older": "較早的變更",
+  "Warning": "警告",
+  "Error": "錯誤",
+  "Information": "資訊"
 }

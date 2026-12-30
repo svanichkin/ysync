@@ -21,21 +21,11 @@ func runMenu(ctx context.Context, home string, args []string) menuResult {
 	case "daemon":
 		msg, err = control(home, args[1])
 	case "logs":
-		for _, ext := range []string{"out", "err"} {
-			p := logPath(home, ext)
-			msg += p + "\n"
-			f, e := os.Open(p)
-			if e != nil {
-				msg += e.Error() + "\n"
-				continue
-			}
-			if st, e := f.Stat(); e == nil {
-				buf := make([]byte, 4096)
-				n, _ := f.ReadAt(buf, max(0, st.Size()-4096))
-				msg += string(buf[:n]) + "\n"
-			}
-			f.Close()
+		var id string
+		if len(args) > 1 {
+			id = args[1]
 		}
+		return menuResult{args: args, logs: readLogs(home, id)}
 	default:
 		exe, e := os.Executable()
 		err = e
@@ -52,6 +42,8 @@ func runMenu(ctx context.Context, home string, args []string) menuResult {
 }
 
 type menuResult struct {
+	logs    []logLine
+	changes *changePage
 	archive *archive
 	args    []string
 	text    string

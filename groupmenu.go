@@ -106,7 +106,12 @@ func (m *classic) groupFolders(cfg config, peer, gid string, g syncGroup) *colum
 		folder.items = append(folder.items, entry{name: clean(s.Path), key: "folder-path", icon: ">", run: func() {
 			m.changeFolderPath(cfg, peer, gid, id, s)
 		}})
-		folder.items = append(folder.items, entry{name: tr("History"), key: "archive", icon: ">", run: func() { m.archiveRequest(id, s.Path, archiveAction{}) }})
+		history := new(column)
+		history.items = append(history.items, entry{name: tr("Changes"), key: "changes", icon: ">", run: func() { m.requestChanges(id, 0) }})
+		history.items = append(history.items, entry{name: tr("SavedVersions"), key: "archive", icon: ">", run: func() { m.archiveRequest(id, s.Path, archiveAction{}) }})
+		history.items = append(history.items, entry{name: tr("Logs"), key: "folder-logs", icon: ">", run: func() { m.execute([]string{"logs", id}) }})
+		m.sub(folder, tr("History"), history)
+		folder.items[len(folder.items)-1].key = "history"
 		m.navigation(folder, false, deleteItem(func() {
 			m.execute([]string{"device", "deny", peer, id, s.Path})
 		}))

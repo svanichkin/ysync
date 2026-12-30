@@ -42,7 +42,7 @@
   "KeepNewer": "Nieuwere behouden",
   "KeepEarlier": "Eerdere behouden",
   "Stop": "Stoppen",
-  "ClearHistory": "Geschiedenis wissen",
+  "ClearHistory": "Kopieën wissen",
   "ConfigError": "Configuratiefout",
   "DeviceError": "Apparaten niet leesbaar",
   "FolderChanged": "Map gewijzigd",
@@ -89,5 +89,18 @@
   "DeleteOne": "Deze kopie definitief verwijderen?",
   "Extension": "Voer een extensie in, bijvoorbeeld *.md",
   "Devices": "Apparaten",
-  "Unlinked": "Apparaat niet gekoppeld"
+  "Unlinked": "Apparaat niet gekoppeld",
+  "Changes": "Wijzigingen",
+  "SavedVersions": "Opgeslagen versies",
+  "Added": "Toegevoegd",
+  "Deleted": "Verwijderd",
+  "LocalChange": "Gewijzigd",
+  "Received": "Ontvangen",
+  "Settled": "Opgelost",
+  "Author": "Auteur",
+  "ReceivedFrom": "Ontvangen van",
+  "Older": "Oudere wijzigingen",
+  "Warning": "Waarschuwing",
+  "Error": "Fout",
+  "Information": "Informatie"
 }

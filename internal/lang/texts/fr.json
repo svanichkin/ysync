@@ -42,7 +42,7 @@
   "KeepNewer": "Garder la plus récente",
   "KeepEarlier": "Garder la précédente",
   "Stop": "Arrêter",
-  "ClearHistory": "Effacer l’historique",
+  "ClearHistory": "Effacer les copies",
   "ConfigError": "Erreur de configuration",
   "DeviceError": "Liste des appareils inaccessible",
   "FolderChanged": "Le dossier a changé",
@@ -89,5 +89,18 @@
   "DeleteOne": "Supprimer définitivement cette copie ?",
   "Extension": "Saisissez une extension, par exemple *.md",
   "Devices": "Appareils",
-  "Unlinked": "Appareil non associé"
+  "Unlinked": "Appareil non associé",
+  "Changes": "Modifications",
+  "SavedVersions": "Versions enregistrées",
+  "Added": "Ajouté",
+  "Deleted": "Supprimé",
+  "LocalChange": "Modifié",
+  "Received": "Reçu",
+  "Settled": "Résolu",
+  "Author": "Auteur",
+  "ReceivedFrom": "Reçu de",
+  "Older": "Plus anciennes",
+  "Warning": "Avertissement",
+  "Error": "Erreur",
+  "Information": "Information"
 }

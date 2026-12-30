@@ -4,6 +4,12 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 
 ## Unreleased
 
+### Added
+
+- Browse file changes per folder without pausing sync. Inspect the timestamp, path, author and sending device for each event.
+- Distinguish additions, edits, deletions, incoming updates and conflict resolutions by icon and color. Folder and daemon logs distinguish warnings, errors and informational messages.
+- Open saved versions separately from the change journal. Clearing archived copies preserves the journal.
+
 ## [0.0.2] - 2026-12-30
 
 First public release. The earlier [v0.0.1 tag](https://github.com/svanichkin/ysync/tree/v0.0.1) failed its release checks and has no published binaries.

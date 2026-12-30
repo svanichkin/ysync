@@ -48,9 +48,17 @@ winget install --manifest .\ysync-winget-x64.yaml
 
 To run without the menu after setup, use `ysync -d`. Use `ysync daemon status` or `ysync daemon stop` to manage it. Under a supervisor use `ysync --daemon`. Logs go beside the executable or in the profile if the installation directory is read-only.
 
+## Folder activity
+
+Open **History → Changes** in a connected folder. Events appear newest first, 100 per page. Open a row to see the full relative path, local event time, author and sending device. They can be different when a third device relays a change. Reading the journal leaves synchronization running. Reopen the list to refresh it.
+
+The green `+` marks an addition, the orange `−` a deletion, the light blue `✎` an edit, the blue `↓` an incoming update and the teal `✓` a conflict resolution. After older journal records expire, a first visible entry can be an update to an existing file.
+
+**History → Logs** shows recent diagnostics for the folder. **Settings → Daemon → Logs** also shows general messages. The viewer reads the last 64 KiB of each log. A yellow `⚠` marks warnings such as a connection interruption, a red `✕` marks errors and a violet `ℹ` marks information.
+
 ## Recover a file
 
-Open a connected folder's **History**. Choose a timestamp and path, then **Restore**. Restoring creates a change that syncs to the other devices. The minus sign permanently discards one local archived copy. **Clear history** discards the listed copies for this folder. Viewing history briefly pauses the sync session.
+Open a connected folder's **History → Saved versions**. Choose a timestamp and path, then **Restore**. Restoring creates a change that syncs to the other devices. The minus sign permanently discards one local archived copy. **Clear copies** discards the listed copies for this folder. It preserves the change journal. Opening saved versions briefly pauses the sync session.
 
 - `.yggsync/old` keeps versions replaced or deleted by incoming changes for 30 days.
 - `.yggsync/tmp` holds partial transfers for up to seven days. **Reset downloads** discards resumable parts. Needed data will download again.

@@ -42,7 +42,7 @@
   "KeepNewer": "Оставить позднюю",
   "KeepEarlier": "Оставить раннюю",
   "Stop": "Остановить",
-  "ClearHistory": "Очистить историю",
+  "ClearHistory": "Очистить копии",
   "ConfigError": "Ошибка настроек",
   "DeviceError": "Ошибка списка устройств",
   "FolderChanged": "Папка изменилась",
@@ -89,5 +89,18 @@
   "DeleteOne": "Удалить эту копию навсегда?",
   "Extension": "Укажите расширение, например *.md",
   "Devices": "Устройства",
-  "Unlinked": "Устройство не связано"
+  "Unlinked": "Устройство не связано",
+  "Changes": "Изменения",
+  "SavedVersions": "Копии",
+  "Added": "Добавлено",
+  "Deleted": "Удалено",
+  "LocalChange": "Изменено",
+  "Received": "Получено",
+  "Settled": "Разрешено",
+  "Author": "Автор",
+  "ReceivedFrom": "Получено от",
+  "Older": "Более ранние",
+  "Warning": "Предупреждение",
+  "Error": "Ошибка",
+  "Information": "Информация"
 }

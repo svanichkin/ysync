@@ -42,7 +42,7 @@
   "KeepNewer": "Daha yeniyi tut",
   "KeepEarlier": "Daha eskiyi tut",
   "Stop": "Durdur",
-  "ClearHistory": "Geçmişi temizle",
+  "ClearHistory": "Kopyaları sil",
   "ConfigError": "Yapılandırma hatası",
   "DeviceError": "Cihazlar okunamadı",
   "FolderChanged": "Klasör değişti",
@@ -89,5 +89,18 @@
   "DeleteOne": "Bu kopya kalıcı olarak silinsin mi?",
   "Extension": "Bir uzantı girin, örneğin *.md",
   "Devices": "Cihazlar",
-  "Unlinked": "Cihaz bağlı değil"
+  "Unlinked": "Cihaz bağlı değil",
+  "Changes": "Değişiklikler",
+  "SavedVersions": "Kayıtlı sürümler",
+  "Added": "Eklendi",
+  "Deleted": "Silindi",
+  "LocalChange": "Değiştirildi",
+  "Received": "Alındı",
+  "Settled": "Çözüldü",
+  "Author": "Yazar",
+  "ReceivedFrom": "Gönderen",
+  "Older": "Daha eski değişiklikler",
+  "Warning": "Uyarı",
+  "Error": "Hata",
+  "Information": "Bilgi"
 }

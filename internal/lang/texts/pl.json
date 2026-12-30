@@ -42,7 +42,7 @@
   "KeepNewer": "Zachowaj nowszą",
   "KeepEarlier": "Zachowaj wcześniejszą",
   "Stop": "Zatrzymaj",
-  "ClearHistory": "Wyczyść historię",
+  "ClearHistory": "Usuń kopie",
   "ConfigError": "Błąd konfiguracji",
   "DeviceError": "Nie można odczytać urządzeń",
   "FolderChanged": "Folder uległ zmianie",
@@ -89,5 +89,18 @@
   "DeleteOne": "Trwale usunąć tę kopię?",
   "Extension": "Podaj rozszerzenie, np. *.md",
   "Devices": "Urządzenia",
-  "Unlinked": "Urządzenie nie jest sparowane"
+  "Unlinked": "Urządzenie nie jest sparowane",
+  "Changes": "Zmiany",
+  "SavedVersions": "Zapisane wersje",
+  "Added": "Dodano",
+  "Deleted": "Usunięto",
+  "LocalChange": "Zmieniono",
+  "Received": "Odebrano",
+  "Settled": "Rozwiązano",
+  "Author": "Autor",
+  "ReceivedFrom": "Odebrano od",
+  "Older": "Starsze zmiany",
+  "Warning": "Ostrzeżenie",
+  "Error": "Błąd",
+  "Information": "Informacja"
 }

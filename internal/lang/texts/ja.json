@@ -42,7 +42,7 @@
   "KeepNewer": "新しい方を残す",
   "KeepEarlier": "古い方を残す",
   "Stop": "停止",
-  "ClearHistory": "履歴を消去",
+  "ClearHistory": "コピーを削除",
   "ConfigError": "設定エラー",
   "DeviceError": "デバイス一覧を取得できません",
   "FolderChanged": "フォルダが変更されました",
@@ -89,5 +89,18 @@
   "DeleteOne": "このコピーを完全に削除しますか？",
   "Extension": "拡張子を入力してください（例：*.md）",
   "Devices": "デバイス",
-  "Unlinked": "デバイスが未登録です"
+  "Unlinked": "デバイスが未登録です",
+  "Changes": "変更履歴",
+  "SavedVersions": "保存済みの版",
+  "Added": "追加",
+  "Deleted": "削除",
+  "LocalChange": "変更",
+  "Received": "受信",
+  "Settled": "解決済み",
+  "Author": "作成者",
+  "ReceivedFrom": "送信元",
+  "Older": "以前の変更",
+  "Warning": "警告",
+  "Error": "エラー",
+  "Information": "情報"
 }

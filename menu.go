@@ -133,10 +133,16 @@ func (m *classic) finish(r menuResult) {
 		return
 	}
 	switch r.args[0] {
+	case "changes":
+		m.showChanges(r.changes)
+		return
 	case "archive":
 		m.showArchive(r.archive)
 		return
-	case "status", "logs":
+	case "logs":
+		m.showLogs(r.logs)
+		return
+	case "status":
 		if r.text == "" {
 			r.text = tr("NoEntries")
 		}

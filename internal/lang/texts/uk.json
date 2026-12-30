@@ -42,7 +42,7 @@
   "KeepNewer": "Залишити новішу",
   "KeepEarlier": "Залишити попередню",
   "Stop": "Зупинити",
-  "ClearHistory": "Очистити історію",
+  "ClearHistory": "Очистити копії",
   "ConfigError": "Помилка налаштувань",
   "DeviceError": "Помилка списку пристроїв",
   "FolderChanged": "Папку змінено",
@@ -89,5 +89,18 @@
   "DeleteOne": "Видалити цю копію назавжди?",
   "Extension": "Вкажіть розширення, наприклад *.md",
   "Devices": "Пристрої",
-  "Unlinked": "Пристрій не пов’язано"
+  "Unlinked": "Пристрій не пов’язано",
+  "Changes": "Зміни",
+  "SavedVersions": "Збережені версії",
+  "Added": "Додано",
+  "Deleted": "Видалено",
+  "LocalChange": "Змінено",
+  "Received": "Отримано",
+  "Settled": "Вирішено",
+  "Author": "Автор",
+  "ReceivedFrom": "Отримано від",
+  "Older": "Попередні зміни",
+  "Warning": "Попередження",
+  "Error": "Помилка",
+  "Information": "Інформація"
 }

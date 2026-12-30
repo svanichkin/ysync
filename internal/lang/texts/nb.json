@@ -42,7 +42,7 @@
   "KeepNewer": "Behold den nyeste",
   "KeepEarlier": "Behold den eldste",
   "Stop": "Stopp",
-  "ClearHistory": "Tøm historikk",
+  "ClearHistory": "Slett kopier",
   "ConfigError": "Konfigurasjonsfeil",
   "DeviceError": "Kan ikke lese enhetslisten",
   "FolderChanged": "Mappen er endret",
@@ -89,5 +89,18 @@
   "DeleteOne": "Slette denne kopien permanent?",
   "Extension": "Skriv inn en filtype, f.eks. *.md",
   "Devices": "Enheter",
-  "Unlinked": "Enheten er ikke tilknyttet"
+  "Unlinked": "Enheten er ikke tilknyttet",
+  "Changes": "Endringer",
+  "SavedVersions": "Lagrede versjoner",
+  "Added": "Lagt til",
+  "Deleted": "Slettet",
+  "LocalChange": "Endret",
+  "Received": "Mottatt",
+  "Settled": "Løst",
+  "Author": "Forfatter",
+  "ReceivedFrom": "Mottatt fra",
+  "Older": "Eldre endringer",
+  "Warning": "Advarsel",
+  "Error": "Feil",
+  "Information": "Informasjon"
 }
