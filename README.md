@@ -85,6 +85,12 @@ You can register a trusted external resolver before starting the daemon. For exa
 
 For Finder badges on macOS, open the separately built `bin/Ysync Finder.app`, allow the extension in System Settings and enable Finder badges in the daemon menu. macOS may reject an ad hoc signature.
 
+## macOS widget
+
+Open **Ysync Finder.app** to see all paired devices and folders or manage Finder extensions. The window refreshes every five seconds. Closing it leaves the daemon and widget running. In **Edit Widgets**, search for **ysync** and choose a small, medium or large widget. macOS manages widget refreshes. Check the snapshot time in the top right corner.
+
+Online means the paired device has an open session. The peer count measures Yggdrasil connections separately. A dash means the conflict count is unavailable. The standard macOS profile caches device names, addresses, last observed times and folder names under `~/Library/Caches/io.svanichkin.ysync.monitor` even with Finder badges off. The widget reads only this summary and supports Russian and English.
+
 ## Build
 
 Use Go 1.27.4 or later. The optional Finder extension requires Swift and the macOS SDK and is built separately with `go run ./cmd/finderbuild`.
@@ -106,9 +112,3 @@ ysync is available under either of two licences.
 - [Commercial licence](COMMERCIAL.md) for closed-source products. Contact [s.vanichkin@me.com](mailto:s.vanichkin@me.com).
 
 Third-party components retain their respective licences.
-
-### macOS status menu and widget
-
-Open **Ysync Finder.app** to start the menu bar monitor. Keep it beside the ysync executable to open the terminal interface from the menu. Quitting the monitor leaves the daemon running. In **Edit Widgets**, search for **ysync** and choose a small, medium or large widget. The menu and widget use the standard macOS profile even when Finder badges are off.
-
-The menu refreshes every five seconds. Online means the paired device has an open session. The peer count measures Yggdrasil connections separately. A dash means the conflict count is unavailable. The widget shows the snapshot time and macOS controls refreshes. Device names, addresses, last observed times and folder names are cached locally under `~/Library/Caches/io.svanichkin.ysync.monitor`. The widget reads only this summary. The menu and widget support Russian and English.

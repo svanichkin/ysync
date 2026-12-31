@@ -51,7 +51,7 @@ func deviceStatus(now int64, names map[string]string, devices, online []string, 
 	return rows
 }
 
-// The menu and widget track the standard profile, independently of Finder badges.
+// The app and widget track the standard profile, independently of Finder badges.
 func startMonitor(home string, c config, n *y.Node, fs map[string]*folder.Folder, peers func() int) func() {
 	noop := func() {}
 	if runtime.GOOS != "darwin" {

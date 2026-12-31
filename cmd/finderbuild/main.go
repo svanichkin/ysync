@@ -26,11 +26,12 @@ func bundle(dir, name, id, kind, extra string) string {
 	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>%s</string>
+<key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
 <key>CFBundleName</key><string>Ysync Finder</string>
 <key>CFBundleExecutable</key><string>%s</string>
 <key>CFBundlePackageType</key><string>%s</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 %s</dict></plist>`, id, name, kind, extra)
 	if err := os.WriteFile(filepath.Join(contents, "Info.plist"), []byte(plist), 0644); err != nil {
@@ -46,16 +47,16 @@ func main() {
 	if cert == "" {
 		cert = "-"
 	}
-	host := bundle(app, "YsyncFinder", id, "APPL", "<key>LSUIElement</key><true/>")
+	host := bundle(app, "YsyncFinder", id, "APPL", "")
 	ext := bundle(plugin, "Badges", id+".badges", "XPC!", `<key>NSExtension</key><dict>
 <key>NSExtensionPointIdentifier</key><string>com.apple.FinderSync</string>
 <key>NSExtensionPrincipalClass</key><string>YSFinder</string></dict>`)
 	run("xcrun", "swiftc", "-O", "-application-extension", "-parse-as-library", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain", "macos/Finder.swift", "-o", ext)
 	const widget = app + "/Contents/PlugIns/Status.appex"
 	status := bundle(widget, "Status", id+".status", "XPC!", `<key>NSExtension</key><dict><key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string></dict>`)
-	run("xcrun", "swiftc", "-O", "-parse-as-library", "-application-extension", "macos/Monitor.swift", "macos/Widget.swift", "-o", status)
+	run("xcrun", "swiftc", "-O", "-parse-as-library", "-application-extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain", "macos/Monitor.swift", "macos/Dashboard.swift", "macos/Widget.swift", "-o", status)
 	run("codesign", "--force", "--sign", cert, "--entitlements", "macos/Widget.entitlements", widget)
-	run("xcrun", "swiftc", "-O", "-parse-as-library", "macos/Monitor.swift", "macos/Host.swift", "-o", host)
+	run("xcrun", "swiftc", "-O", "-parse-as-library", "macos/Monitor.swift", "macos/Dashboard.swift", "macos/Host.swift", "-o", host)
 	run("codesign", "--force", "--sign", cert, "--entitlements", "macos/Finder.entitlements", plugin)
 	run("codesign", "--force", "--sign", cert, app)
 	run("codesign", "--verify", "--deep", "--strict", app)
