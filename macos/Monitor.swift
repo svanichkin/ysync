@@ -11,10 +11,23 @@ struct Monitor: Codable, Equatable {
         let Online: Bool
         var Seen: Int64
         var Link: String?
-        var detail: String {
-            if Online { return Link ?? loc("Online","В сети") }
-            if Seen <= 0 { return loc("Offline","Нет связи") }
-            return loc("Last seen ","Был в сети ") + Date(timeIntervalSince1970: Double(Seen)).formatted(date: .abbreviated, time: .shortened)
+        var RTTUs: Int64?
+
+        func label(at now: Int64) -> String {
+            if Online {
+                let link = Link == "LAN" ? "P2P" : (Link ?? loc("Online", "В сети"))
+                guard let us = RTTUs, us > 0 else { return link }
+                let value = us < 1000 ? "<1" : String(Int((Double(us) / 1000).rounded()))
+                return link + "  " + value + loc(" ms", " мс")
+            }
+            guard Seen > 0 else { return loc("Offline", "Нет связи") }
+            let seconds = max(now, Seen) - Seen
+            switch seconds {
+            case ..<60: return loc("<1 min", "<1 мин")
+            case ..<3600: return String(seconds / 60) + loc(" min", " мин")
+            case ..<86400: return String(seconds / 3600) + loc(" h", " ч")
+            default: return String(seconds / 86400) + loc(" d", " дн")
+            }
         }
     }
     struct Folder: Codable, Equatable {

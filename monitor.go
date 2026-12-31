@@ -1,14 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
-	"net/netip"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"sync"
 	"time"
 
 	y "github.com/svanichkin/yggsync"
@@ -20,6 +20,7 @@ type monitorDevice struct {
 	Address, Name string
 	Online        bool
 	Link          string `json:"Link,omitempty"`
+	RTTUs         int64  `json:"RTTUs,omitempty"`
 	Seen          int64
 }
 type monitorFolder struct {
@@ -71,7 +72,8 @@ func startMonitor(home string, c config, n *y.Node, fs map[string]*folder.Folder
 		return noop
 	}
 	path := filepath.Join(cache, "io.svanichkin.ysync.monitor", "status.json")
-	stop, done := make(chan struct{}), make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		var state monitorState
@@ -90,7 +92,8 @@ func startMonitor(home string, c config, n *y.Node, fs map[string]*folder.Folder
 				c.Names = current.Names
 			}
 			state.Devices = deviceStatus(state.Updated, c.Names, n.Devices(), n.OnlineDevices(), state.Devices)
-			setDeviceLinks(state.Devices, links, c.automaticNetwork())
+			setDeviceLinks(state.Devices, links)
+			measureLatency(ctx, state.Devices, n.Ping)
 			state.Folders = make([]monitorFolder, 0, len(fs))
 			for id, f := range fs {
 				row := monitorFolder{Name: clean(filepath.Base(c.Shares[id].Path)), Waiting: f.Waiting(), Conflicts: -1}
@@ -110,7 +113,7 @@ func startMonitor(home string, c config, n *y.Node, fs map[string]*folder.Folder
 				failed = false
 			}
 			select {
-			case <-stop:
+			case <-ctx.Done():
 				state.Updated = 0
 				_ = publishSnapshot(path, state)
 				return
@@ -118,44 +121,44 @@ func startMonitor(home string, c config, n *y.Node, fs map[string]*folder.Folder
 			}
 		}
 	}()
-	return func() { close(stop); <-done }
+	return func() { cancel(); <-done }
 }
 
-// Only a live one-hop peer matching the device qualifies as a direct link.
-// ygg v0.7.3 bridges QUIC through TCP loopback and LAN through TLS
-// loopback (incoming) or a local SOCKS TLS proxy (outgoing).
-func setDeviceLinks(devices []monitorDevice, peers []core.PeerInfo, automatic bool) {
-	links := make(map[string]string)
+// A matching one-hop peer is direct, including LAN discovery.
+func setDeviceLinks(devices []monitorDevice, peers []core.PeerInfo) {
+	direct := make(map[string]bool)
 	for _, p := range peers {
-		if !p.Up {
-			continue
-		}
-		addr := y.AddressOf(p.Key)
-		if addr == "" || links[addr] == "LAN" {
-			continue
-		}
-		links[addr] = "P2P"
-		u, err := url.Parse(p.URI)
-		if err != nil {
-			continue
-		}
-		ip, err := netip.ParseAddr(u.Hostname())
-		if err != nil {
-			continue
-		}
-		ip = ip.Unmap()
-		if ip.IsLinkLocalUnicast() || ip.IsPrivate() || (ip.IsLoopback() && (!automatic || u.Scheme == "tls" || u.Scheme == "sockstls")) {
-			links[addr] = "LAN"
+		if addr := y.AddressOf(p.Key); p.Up && addr != "" {
+			direct[addr] = true
 		}
 	}
 	for i := range devices {
 		d := &devices[i]
 		d.Link = ""
 		if d.Online {
-			d.Link = links[d.Address]
-			if d.Link == "" {
-				d.Link = "YGG"
+			d.Link = "YGG"
+			if direct[d.Address] {
+				d.Link = "P2P"
 			}
 		}
 	}
+}
+
+// Bound the entire sample, even if multiple peers are unreachable.
+func measureLatency(parent context.Context, devices []monitorDevice, ping func(context.Context, string) (time.Duration, error)) {
+	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
+	defer cancel()
+	var wg sync.WaitGroup
+	for i := range devices {
+		d := &devices[i]
+		d.RTTUs = 0
+		if d.Online {
+			wg.Go(func() {
+				if rtt, err := ping(ctx, d.Address); err == nil {
+					d.RTTUs = max(1, rtt.Microseconds())
+				}
+			})
+		}
+	}
+	wg.Wait()
 }

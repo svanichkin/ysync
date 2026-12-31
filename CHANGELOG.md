@@ -4,6 +4,10 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 
 ## Unreleased
 
+### Changed
+
+- Show session round-trip time alongside P2P (including LAN) or YGG, and elapsed time for offline devices in the macOS widget and status window.
+
 ## [0.0.3] - 2026-12-31
 
 The macOS widget and Finder badges require the separately built Ysync Finder.app. The release archives contain the command-line utility.

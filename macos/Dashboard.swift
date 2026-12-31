@@ -7,6 +7,7 @@ struct Entry: TimelineEntry {
 }
 struct CompactDevices: View {
     let devices: [Monitor.Device]
+    let updated: Int64
 
     var body: some View {
         let limit = devices.count > 4 ? 3 : 4
@@ -19,7 +20,7 @@ struct CompactDevices: View {
                         .foregroundStyle(device.Online ? Color.green : .secondary)
                     Text(device.Name).privacySensitive().truncationMode(.middle)
                     Spacer(minLength: 0)
-                    Text(device.Online ? device.detail : loc("Offline", "Не в сети"))
+                    Text(device.label(at: updated)).monospacedDigit()
                         .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize()
                 }
             }
@@ -45,7 +46,7 @@ struct Dashboard: View {
             if let s = entry.status {
                 if family == .systemSmall {
                     Divider()
-                    CompactDevices(devices: s.Devices)
+                    CompactDevices(devices: s.Devices, updated: s.Updated)
                 } else {
                     Divider()
                     let limit = expanded ? s.Devices.count : (family == .systemLarge ? 6 : 3)
@@ -55,7 +56,7 @@ struct Dashboard: View {
                             Circle().fill(d.Online ? Color.green : .gray).frame(width: 8,height: 8)
                             Text(d.Name).privacySensitive().truncationMode(.middle)
                             Spacer()
-                            Text(d.detail).font(.caption).foregroundStyle(.secondary)
+                            Text(d.label(at: s.Updated)).monospacedDigit().fixedSize().font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     if family == .systemLarge && !s.Folders.isEmpty {

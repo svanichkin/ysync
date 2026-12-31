@@ -312,6 +312,8 @@ func (s *Session) met(key []byte) error {
 
 func (s *Session) answer(ctx context.Context, method string, params json.RawMessage) (any, error) {
 	switch method {
+	case "ping":
+		return true, nil
 	case "hello":
 		var h helloMsg
 		if err := json.Unmarshal(params, &h); err != nil {
@@ -539,4 +541,37 @@ func (s *Session) Pull(ctx context.Context) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// Ping measures an RPC round trip over an existing paired session.
+// It never dials a device or changes its online status.
+func (n *Node) Ping(ctx context.Context, peer string) (time.Duration, error) {
+	n.mu.Lock()
+	var link *Session
+	if n.devices[peer] {
+		for _, s := range n.of(peer) {
+			if s.greeted.Load() && !s.closed.Load() {
+				link = s
+				break
+			}
+		}
+	}
+	n.mu.Unlock()
+	if link == nil {
+		return 0, net.ErrClosed
+	}
+	start := time.Now()
+	var pong bool
+	err := link.rpc.ask(ctx, "ping", struct{}{}, &pong)
+	elapsed := time.Since(start)
+	// Older peers return a correlated method-not-found response, which
+	// measures the same round trip without requesting sync metadata.
+	if err != nil {
+		if e, ok := errors.AsType[*rpcError](err); !ok || e.Code != -32601 {
+			return 0, err
+		}
+	} else if !pong {
+		return 0, errors.New("ysync: missing ping response")
+	}
+	return elapsed, nil
 }
