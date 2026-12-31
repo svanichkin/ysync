@@ -63,10 +63,12 @@ The journal includes recent diagnostics for this folder alongside file changes. 
 Open a connected folder's **History → Archive**. Choose a timestamp and path, then **Restore**. Restoring creates a change that syncs to the other devices. The minus sign permanently discards one local archived copy. **Clear copies** discards the listed copies for this folder. It preserves the change journal. Opening saved versions briefly pauses the sync session.
 
 - The local profile keeps replaced and deleted versions under `state/archive/v1` for 30 days. Each encrypted object includes its original path, supported attributes and contents.
-- `state/metadata/v1` holds encrypted folder state and the permission recovery journal. The volume keeps a local `.yggsync/id` marker so disconnecting a drive cannot be mistaken for deleting all files.
+- `state/metadata/v1` holds encrypted folder state and the permission recovery journal. The volume keeps its own local identity so disconnecting a drive cannot be mistaken for deleting all files.
 - Unresolved versions in `.yggsync/conflicts` sync with the devices sharing that folder. The marker, staging files, archive and local metadata stay on this device.
 - `.yggsync/tmp` keeps interrupted downloads for resumption while peers are offline. Installing a new version clears older parts for that path. Other abandoned parts are removed once every paired device sharing the folder completes an index exchange. An empty staging directory is removed automatically. **Reset downloads** discards resumable parts. Needed data will download again.
 - Pending conflicts appear under **Conflicts**. Configure resolution by file type under **Settings → Conflicts**.
+
+The folder identity lives in the root directory’s `user.ysync.id` extended attribute on macOS and Linux, or a local alternate data stream of the same name on Windows. When native storage is unavailable, ysync uses `.yggsync/id`. On supported volumes an existing marker is moved to native storage after verification. The marker never syncs. A missing or mismatched identity pauses the folder. Reconnect the original volume or restore its original marker. Copies that retain the same ID cannot be registered as separate shares in the same profile.
 
 Keep the profile and executable outside synced folders. The profile contains private keys in `identity` and `ygg.json`. Archive and metadata keys are derived from the existing node identity with HKDF-SHA256. No additional key file is created. Keep the identity and profile together when backing up. Losing the identity makes these records unreadable. Anyone with the identity and the encrypted files can decrypt them. The journal, sync indexes, staged files and unresolved conflicts can still contain plaintext.
 

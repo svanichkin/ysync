@@ -92,18 +92,19 @@ type Options struct {
 
 // Folder is a folder shared.
 type Folder struct {
-	node   *yggsync.Node
-	name   string
-	dir    string
-	id     string
-	idFile atomic.Pointer[fs.FileInfo] // as it was read last
-	opts   Options
-	word   string
-	ctx    context.Context // ends with Close
-	stop   context.CancelFunc
-	lock   io.Closer
-	ended  sync.WaitGroup
-	close  func() error // once
+	node        *yggsync.Node
+	name        string
+	dir         string
+	id          string
+	nativeID    bool
+	checkedRoot atomic.Pointer[fs.FileInfo]
+	opts        Options
+	word        string
+	ctx         context.Context // ends with Close
+	stop        context.CancelFunc
+	lock        io.Closer
+	ended       sync.WaitGroup
+	close       func() error // once
 
 	useMu sync.Mutex
 	over  bool           // Close was called
@@ -251,13 +252,24 @@ func Share(n *yggsync.Node, name, dir string, opts Options) (shared *Folder, err
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	there, idErr := readID(dir)
-	anew := len(was) == 0 || opts.Adopt && string(was) != there
+	previous, native := strings.CutPrefix(string(was), nativePrefix)
+	f.nativeID = native
+	var there string
+	var idErr error
+	if native && !opts.Adopt {
+		there, idErr = readPinned(dir)
+	} else {
+		there, idErr = LocalID(dir)
+	}
+	if len(was) > 0 && !validID(previous) {
+		return nil, fmt.Errorf("invalid folder identity in profile")
+	}
+	anew := len(was) == 0 || opts.Adopt && previous != there
 	whole := false
 	err = nil
 	switch {
 	case !anew:
-		f.id = string(was)
+		f.id = previous
 		if there != f.id {
 			whole = true // of its state open sees, when it is back
 		}
@@ -278,7 +290,7 @@ func Share(n *yggsync.Node, name, dir string, opts Options) (shared *Folder, err
 	if err != nil {
 		return nil, err
 	}
-	f.lock, err = disk.LockUser(short(f.id + realPath(dir)))
+	f.lock, err = disk.LockUser(short("folder-id/" + f.id))
 	if errors.Is(err, disk.ErrLocked) {
 		return nil, fmt.Errorf("%w: %s", yggsync.ErrInUse, dir)
 	}
@@ -294,6 +306,9 @@ func Share(n *yggsync.Node, name, dir string, opts Options) (shared *Folder, err
 			f.lock.Close()
 		}
 	}()
+	if err = checkDuplicate(known, f.id); err != nil {
+		return nil, err
+	}
 	// Loading can repair a torn permission journal. Hold the folder lock first.
 	if !anew && there == f.id {
 		whole, err = f.load()
@@ -313,15 +328,8 @@ func Share(n *yggsync.Node, name, dir string, opts Options) (shared *Folder, err
 		return nil, errors.Join(err, files())
 	}
 	f.attributes = n.Unsharer(name + "#attrs")
-	if anew {
-		err = os.MkdirAll(filepath.Join(dir, service), 0o700)
-		if err == nil {
-			hide(filepath.Join(dir, service))
-			err = disk.Write(filepath.Join(dir, idFile), []byte(f.id))
-		}
-		if err == nil {
-			err = n.Within(func() error { return disk.Write(known, []byte(f.id)) })
-		}
+	if anew || (!native && there == f.id) {
+		err = f.bindMarker(known, there == "")
 		if err != nil {
 			return nil, errors.Join(err, files(), f.attributes())
 		}
@@ -388,11 +396,6 @@ func realPath(dir string) string {
 			return dir
 		}
 	}
-}
-
-func readID(dir string) (string, error) {
-	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(idFile)))
-	return string(b), err
 }
 
 // load reads the state; whole: it was there.
@@ -582,23 +585,30 @@ func (f *Folder) finish(r *os.Root) error {
 
 // here is nil if r is the folder still.
 func (f *Folder) here(r *os.Root) error {
-	fi, err := r.Lstat(idFile)
-	if was := f.idFile.Load(); err == nil && was != nil && os.SameFile(fi, *was) && realStamp(fi) == realStamp(*was) {
-		return nil // read before
+	var id string
+	var err error
+	if f.nativeID {
+		id, err = nativeMarker(r)
+	} else {
+		id, err = fileMarker(r)
 	}
-	b, err := r.ReadFile(idFile)
 	if errors.Is(err, fs.ErrPermission) {
 		return err
 	}
-	if err != nil || string(b) != f.id {
+	if err != nil || id != f.id {
 		return fmt.Errorf("%w: %s is not the folder it was", yggsync.ErrAway, f.dir)
 	}
-	if err := separate(f.dir, f.node.Dir()); err != nil { // another disk, another place
+	fi, err := r.Stat(".")
+	if err != nil {
 		return err
 	}
-	if fi != nil {
-		f.idFile.Store(&fi)
+	if was := f.checkedRoot.Load(); was != nil && os.SameFile(fi, *was) {
+		return nil
 	}
+	if err := separate(f.dir, f.node.Dir()); err != nil {
+		return err
+	}
+	f.checkedRoot.Store(&fi)
 	return nil
 }
 

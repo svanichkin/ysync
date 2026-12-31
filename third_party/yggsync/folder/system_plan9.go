@@ -61,3 +61,6 @@ func locked(*os.File) bool                          { return false }
 func readAttrs(*os.File) (map[string][]byte, error) { return map[string][]byte{}, nil }
 func writeAttr(*os.File, string, []byte) error      { return errors.ErrUnsupported }
 func removeAttr(*os.File, string) error             { return nil }
+
+func nativeMarker(*os.Root) (string, error)     { return "", errors.ErrUnsupported }
+func createNativeMarker(*os.Root, string) error { return errors.ErrUnsupported }

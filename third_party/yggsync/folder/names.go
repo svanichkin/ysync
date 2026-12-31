@@ -121,7 +121,7 @@ func (f *Folder) probe(r *os.Root) {
 		return
 	}
 	name := tmpDir + "/put-probe"
-	if r.MkdirAll(tmpDir, 0o700) != nil {
+	if ensureTmp(r) != nil {
 		return
 	}
 	w, err := r.OpenFile(name, os.O_WRONLY|os.O_CREATE, 0o600)

@@ -92,7 +92,7 @@ func (f *Folder) copyTo(ctx context.Context, from, key string, at time.Time, sta
 		return it, err
 	}
 	f.mu.Lock()
-	if err := r.MkdirAll(tmpDir, 0o700); err != nil {
+	if err := ensureTmp(r); err != nil {
 		f.mu.Unlock()
 		return it, err
 	}

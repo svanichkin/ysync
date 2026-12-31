@@ -130,10 +130,10 @@ func testDownloadCleanup(t *testing.T, count int) {
 	preserved(stale)
 	check(ab.Pull(ctx))
 	preserved(stale)
-	id := filepath.Join(root, ".yggsync", "id")
-	saved, err := os.ReadFile(id)
-	check(err)
-	check(os.Remove(id))
+	// Replace the volume with an empty mount point without its marker.
+	saved := filepath.Join(t.TempDir(), "mounted")
+	check(os.Rename(root, saved))
+	check(os.Mkdir(root, 0700))
 	if err := fa.Scan(ctx); !errors.Is(err, y.ErrAway) {
 		t.Fatalf("missing marker: %v", err)
 	}
@@ -142,8 +142,9 @@ func testDownloadCleanup(t *testing.T, count int) {
 	}
 	ac := connect(c)
 	check(ac.Pull(ctx))
-	preserved(stale)
-	check(os.WriteFile(id, saved, 0600))
+	preserved(filepath.Join(saved, ".yggsync", "tmp", filepath.Base(stale)))
+	check(os.Remove(root))
+	check(os.Rename(saved, root))
 	check(fa.Scan(ctx))
 	check(ac.Pull(ctx))
 	check(ab.Pull(ctx))

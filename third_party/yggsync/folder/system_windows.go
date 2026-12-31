@@ -5,12 +5,15 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/svanichkin/yggsync"
 )
 
 const (
@@ -143,6 +146,9 @@ func readAttrs(h *os.File) (map[string][]byte, error) {
 		return nil, err
 	}
 	for _, s := range names {
+		if reservedAttr(winPrefix + s) {
+			continue
+		}
 		f, err := os.Open(h.Name() + ":" + s)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -193,4 +199,37 @@ func removeAttr(h *os.File, k string) error {
 		return nil
 	}
 	return err
+}
+
+func streamError(err error) error {
+	if errors.Is(err, windows.ERROR_INVALID_NAME) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) || errors.Is(err, windows.ERROR_INVALID_FUNCTION) {
+		return errors.ErrUnsupported
+	}
+	return err
+}
+func nativeMarker(r *os.Root) (string, error) {
+	h, err := os.Open(filepath.Clean(r.Name()) + ":" + markerName)
+	if err != nil {
+		return "", streamError(err)
+	}
+	defer h.Close()
+	b, err := io.ReadAll(io.LimitReader(h, 27))
+	if err != nil {
+		return "", err
+	}
+	if len(b) != 26 {
+		return "", yggsync.ErrRefused
+	}
+	return string(b), nil
+}
+func createNativeMarker(r *os.Root, id string) error {
+	h, err := os.OpenFile(filepath.Clean(r.Name())+":"+markerName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+		return errors.ErrUnsupported
+	}
+	if err != nil {
+		return streamError(err)
+	}
+	_, err = h.WriteString(id)
+	return errors.Join(err, h.Sync(), h.Close())
 }

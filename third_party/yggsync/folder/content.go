@@ -626,6 +626,9 @@ func (f *Folder) mkdirs(r *os.Root, key string) error {
 			return err
 		}
 	}
+	if key == service {
+		return ensureService(r)
+	}
 	if err := r.Mkdir(p, 0o777); err != nil {
 		if badName(err) {
 			err = fmt.Errorf("%w: %w", yggsync.ErrRefused, err)
@@ -744,6 +747,10 @@ func (f *Folder) passing(r *os.Root, key string) bool { return f.state.Made[key]
 
 // tidy takes away the folders that were there for the last file in them.
 func (f *Folder) tidy(r *os.Root, key string) {
+	if hidden(key) || key == conflicts {
+		defer removeEmptyService(r)
+		defer r.Remove(conflicts)
+	}
 	for ; key != "."; key = path.Dir(key) {
 		_, waits := f.state.Wait[key]
 		if !waits && !f.state.Made[key] && !hidden(key) || f.rmdir(r, key) != nil {
@@ -853,7 +860,7 @@ func (c content) Stage(it yggsync.Item, id, like string) (yggsync.Staged, error)
 	if f.downloads.active[name] {
 		return nil, yggsync.ErrChanged
 	}
-	if err := r.MkdirAll(tmpDir, 0o700); err != nil {
+	if err := ensureTmp(r); err != nil {
 		return nil, err
 	}
 	if _, err := r.Lstat(name); err != nil {

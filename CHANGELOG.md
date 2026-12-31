@@ -6,6 +6,8 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 
 ### Changed
 
+- Keep folder IDs in local directory attributes or alternate streams where supported. Verify the ID before retiring the original marker file. Reject duplicate identities in a profile and remove empty service directories.
+
 - Retire obsolete downloads after sync, preserve resumable transfers while peers are offline and remove empty staging directories.
 
 - Store new file versions, folder metadata and permission recovery records in the local profile, encrypted with keys derived from the node identity. Existing plaintext records remain in place without migration.

@@ -65,7 +65,7 @@ func syncNames(r *os.Root, dir string) error {
 
 // syncAll has the disk itself write down what it was given (syncSoft).
 func syncAll(r *os.Root) error {
-	h, err := r.Open(idFile)
+	h, err := r.Open(".")
 	if err != nil {
 		return err
 	}
@@ -112,7 +112,7 @@ func xattrs(h *os.File) (map[string][]byte, error) {
 	}
 	for _, name := range strings.Split(strings.TrimSuffix(string(names), "\x00"), "\x00") {
 		k := xattrPrefix + name
-		if !systemHolds(k) {
+		if reservedAttr(k) || !systemHolds(k) {
 			continue
 		}
 		for {
@@ -148,6 +148,44 @@ func removeXattr(h *os.File, k string) error {
 	err := unix.Fremovexattr(int(h.Fd()), strings.TrimPrefix(k, xattrPrefix))
 	if errors.Is(err, unix.ENODATA) || errors.Is(err, noAttr) {
 		return nil
+	}
+	return err
+}
+
+func nativeMarker(r *os.Root) (string, error) {
+	h, err := r.Open(".")
+	if err != nil {
+		return "", err
+	}
+	defer h.Close()
+	var buf [27]byte
+	n, err := unix.Fgetxattr(int(h.Fd()), markerName, buf[:])
+	switch {
+	case errors.Is(err, noAttr):
+		return "", fs.ErrNotExist
+	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.ENOSYS):
+		return "", errors.ErrUnsupported
+	case err != nil:
+		return "", err
+	}
+	if n != 26 {
+		return "", fmt.Errorf("invalid folder attribute")
+	}
+	return string(buf[:n]), nil
+}
+
+func createNativeMarker(r *os.Root, id string) error {
+	h, err := r.Open(".")
+	if err != nil {
+		return err
+	}
+	defer h.Close()
+	if sidecarOnly(h) {
+		return errors.ErrUnsupported
+	}
+	err = unix.Fsetxattr(int(h.Fd()), markerName, []byte(id), unix.XATTR_CREATE)
+	if errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.ENOSYS) || errors.Is(err, unix.EPERM) || errors.Is(err, unix.EACCES) {
+		return errors.ErrUnsupported
 	}
 	return err
 }

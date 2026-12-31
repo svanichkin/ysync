@@ -68,6 +68,10 @@ func decode(b []byte) (map[string][]byte, error) {
 		all = map[string][]byte{}
 	}
 	for k, v := range all {
+		if reservedAttr(k) {
+			delete(all, k)
+			continue
+		}
 		if v == nil {
 			all[k] = []byte{}
 		}
@@ -113,6 +117,9 @@ func mergeAttrs(_ string, base, earlier, later []byte) ([]byte, error) {
 
 // ours is whether the attribute can be put on a file here.
 func (f *Folder) ours(name string) bool {
+	if reservedAttr(name) {
+		return false
+	}
 	if name == attrPrivate && f.noExec { // nor does the disk keep this
 		return false
 	}
@@ -160,6 +167,9 @@ func (f *Folder) all(key string, native map[string][]byte) map[string][]byte {
 		out[k] = v
 	}
 	for k, h := range f.state.Held[key] {
+		if reservedAttr(k) {
+			continue
+		}
 		v, has := native[k]
 		if h.Not {
 			if delete(out, k); !has {

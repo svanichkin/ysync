@@ -274,7 +274,7 @@ func (f *Folder) restoreProfile(ctx context.Context, o Old) error {
 	}
 	if err == nil {
 		for k, val := range a.Attrs {
-			if k == attrLocked || k == attrPrivate {
+			if reservedAttr(k) || k == attrLocked || k == attrPrivate {
 				continue
 			}
 			if err = writeAttr(w, k, val); err != nil {

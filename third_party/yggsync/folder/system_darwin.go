@@ -105,3 +105,16 @@ func removeAttr(h *os.File, k string) error {
 	}
 	return removeXattr(h, k)
 }
+
+// Avoid creating AppleDouble sidecars beside the shared root on FAT volumes.
+func sidecarOnly(h *os.File) bool {
+	var st unix.Statfs_t
+	if unix.Fstatfs(int(h.Fd()), &st) != nil {
+		return false
+	}
+	switch unix.ByteSliceToString(st.Fstypename[:]) {
+	case "msdos", "exfat":
+		return true
+	}
+	return false
+}

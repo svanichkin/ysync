@@ -63,3 +63,5 @@ func writeAttr(h *os.File, k string, v []byte) error {
 }
 
 func removeAttr(h *os.File, k string) error { return removeXattr(h, k) }
+
+func sidecarOnly(*os.File) bool { return false }

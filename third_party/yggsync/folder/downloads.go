@@ -82,13 +82,14 @@ func (d *downloads) discard(r *os.Root, prefix string) {
 func removeEmptyTmp(r *os.Root) {
 	if fi, err := r.Lstat(tmpDir); err == nil && fi.IsDir() {
 		_ = r.Remove(tmpDir)
+		removeEmptyService(r)
 	}
 }
 
 func (f *Folder) createPut(r *os.Root, name string, mode os.FileMode) (*os.File, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := r.MkdirAll(tmpDir, 0700); err != nil {
+	if err := ensureTmp(r); err != nil {
 		return nil, err
 	}
 	return r.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
