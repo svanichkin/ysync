@@ -278,11 +278,8 @@ func (c content) Put(it yggsync.Item, from io.Reader, old string) (yggsync.Item,
 
 // write puts size bytes in a new file of ours.
 func (f *Folder) write(r *os.Root, from io.Reader, size int64) (tmp string, err error) {
-	if err := r.MkdirAll(tmpDir, 0o700); err != nil {
-		return "", err
-	}
 	tmp = tmpDir + "/put-" + rand.Text()
-	w, err := r.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+	w, err := f.createPut(r, tmp, 0666)
 	if err != nil {
 		return "", err
 	}
@@ -301,7 +298,12 @@ func (f *Folder) write(r *os.Root, from io.Reader, size int64) (tmp string, err 
 func (f *Folder) place(r *os.Root, tmp string, it yggsync.Item, old string) (yggsync.Item, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.placeLocked(r, tmp, it, old)
+	got, err := f.placeLocked(r, tmp, it, old)
+	if err == nil && len(f.downloads.idle) > 0 {
+		f.downloads.discard(r, tmpDir+"/"+short(it.Key)+"-")
+		removeEmptyTmp(r)
+	}
+	return got, err
 }
 
 // placeIf is place, unless check, called with f.mu held, has an error: what tmp was made
@@ -487,6 +489,7 @@ func (f *Folder) placeLocked(r *os.Root, tmp string, it yggsync.Item, old string
 			return yggsync.Item{}, err
 		}
 	}
+	removeEmptyTmp(r)
 	f.touch(p)
 	if f.anyCase {
 		f.exact[it.Key] = true
@@ -786,11 +789,40 @@ func (f *Folder) waits(r *os.Root, key string) bool {
 // staged is a large file that comes, put together in our folder.
 type staged struct {
 	*os.File
-	f    *Folder
-	name string
+	f         *Folder
+	name      string
+	released  bool
+	installed bool
+}
+
+func (s *staged) Close() error {
+	s.f.mu.Lock()
+	defer s.f.mu.Unlock()
+	if s.released {
+		return nil
+	}
+	s.released = true
+	delete(s.f.downloads.active, s.name)
+	if s.installed {
+		return nil
+	}
+	err := s.File.Close()
+	if r, e := s.f.open(); e == nil {
+		defer r.Close()
+		if fi, e := r.Lstat(s.name); e == nil && fi.Mode().IsRegular() {
+			s.f.downloads.remember(s.name, fi)
+		} else if os.IsNotExist(e) {
+			removeEmptyTmp(r)
+		}
+	}
+	return err
 }
 
 func (s *staged) Remove() error {
+	if s.installed {
+		return s.Close()
+	}
+	defer s.Close()
 	s.File.Close()
 	r, err := s.f.open()
 	if err != nil {
@@ -815,12 +847,16 @@ func (c content) Stage(it yggsync.Item, id, like string) (yggsync.Staged, error)
 		return nil, err
 	}
 	defer r.Close()
+	name := tmpDir + "/" + short(it.Key) + "-" + id
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.downloads.active[name] {
+		return nil, yggsync.ErrChanged
+	}
 	if err := r.MkdirAll(tmpDir, 0o700); err != nil {
 		return nil, err
 	}
-	name := tmpDir + "/" + short(it.Key) + "-" + id
 	if _, err := r.Lstat(name); err != nil {
-		f.mu.Lock()
 		cloned := false
 		if !allowed(like) {
 			like = it.Key
@@ -836,7 +872,6 @@ func (c content) Stage(it yggsync.Item, id, like string) (yggsync.Staged, error)
 				src.Close()
 			}
 		}
-		f.mu.Unlock()
 		size := it.Size
 		if cloned {
 			size = 0
@@ -850,7 +885,12 @@ func (c content) Stage(it yggsync.Item, id, like string) (yggsync.Staged, error)
 	if err != nil {
 		return nil, err
 	}
-	return &staged{w, f, name}, nil
+	if f.downloads.active == nil {
+		f.downloads.active = map[string]bool{}
+	}
+	f.downloads.active[name] = true
+	delete(f.downloads.idle, name)
+	return &staged{File: w, f: f, name: name}, nil
 }
 
 func (c content) PutStaged(it yggsync.Item, s yggsync.Staged, old string) (yggsync.Item, error) {
@@ -877,6 +917,7 @@ func (c content) PutStaged(it yggsync.Item, s yggsync.Staged, old string) (yggsy
 		}
 		return yggsync.Item{}, errors.Join(err, err2)
 	}
+	st.installed = true
 	c.f.came(it)
 	return got, nil
 }

@@ -6,6 +6,8 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 
 ### Changed
 
+- Retire obsolete downloads after sync, preserve resumable transfers while peers are offline and remove empty staging directories.
+
 - Store new file versions, folder metadata and permission recovery records in the local profile, encrypted with keys derived from the node identity. Existing plaintext records remain in place without migration.
 
 - Show session round-trip time alongside P2P (including LAN) or YGG, and elapsed time for offline devices in the macOS widget and status window.

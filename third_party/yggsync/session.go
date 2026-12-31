@@ -515,6 +515,8 @@ func (s *Session) Pull(ctx context.Context) error {
 	for _, name := range s.node.names() {
 		if c := s.collection(name); c != nil && !c.away.Load() && slices.Contains(h.Collections, name) {
 			var err error
+			started := time.Now()
+			var complete bool
 			wait := 5 * time.Millisecond
 			for try := range 5 { // what changed there as we read is read again
 				if try > 0 { // but not at once: the peer may be writing it still
@@ -525,12 +527,15 @@ func (s *Session) Pull(ctx context.Context) error {
 						return errors.Join(append(errs, ctx.Err())...)
 					}
 				}
-				if err = s.pull(ctx, c); !errors.Is(err, errAgain) {
+				if complete, err = s.pull(ctx, c); !errors.Is(err, errAgain) {
 					break
 				}
 			}
 			if err == nil {
 				err = s.mend(ctx, c)
+			}
+			if complete && err == nil && ctx.Err() == nil && !c.away.Load() {
+				s.finishDownloads(ctx, c, started)
 			}
 			if c.away.Load() || errors.Is(err, errClosed) || errors.Is(err, ErrAway) {
 				continue // it waits, or is shared no more: nothing is wrong
@@ -574,4 +579,30 @@ func (n *Node) Ping(ctx context.Context, peer string) (time.Duration, error) {
 		return 0, errors.New("ysync: missing ping response")
 	}
 	return elapsed, nil
+}
+
+// Only a completed index and repair pass can retire abandoned downloads.
+// An unavailable source can return no error while leaving the index incomplete.
+func (s *Session) finishDownloads(ctx context.Context, c *collection, started time.Time) {
+	src, ok := c.src.(interface {
+		DownloadsComplete(string, time.Time, []string)
+	})
+	if !ok {
+		return
+	}
+	ctx, done, err := c.uses.enter(ctx)
+	if err != nil {
+		return
+	}
+	defer done()
+	c.mu.Lock()
+	ready := !c.closed && len(c.idx.lacks) == 0
+	c.unlock()
+	if !ready || ctx.Err() != nil {
+		return
+	}
+	peers := slices.DeleteFunc(s.node.Devices(), func(peer string) bool { return !s.node.sharesWith(peer, c.name) })
+	if slices.Contains(peers, s.peer) {
+		src.DownloadsComplete(s.peer, started, peers)
+	}
 }

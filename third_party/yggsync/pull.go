@@ -28,7 +28,8 @@ const (
 // wrong.
 var errAgain = errors.New("yggsync: the peer is changing")
 
-func (s *Session) pull(ctx context.Context, c *collection) error {
+func (s *Session) pull(ctx context.Context, c *collection) (bool, error) {
+	complete := false
 	c.mu.Lock()
 	f := s.node.filters[c.name][s.peer]
 	at := c.idx.cursors[s.peer]
@@ -86,6 +87,7 @@ func (s *Session) pull(ctx context.Context, c *collection) error {
 			s.node.hearLocked(c, p.Seen)
 			var err error
 			if len(failures) == 0 && !again && c.idx.anew == anew { // all of it is here
+				complete = p.Epoch != ""
 				// Partial views cannot acknowledge the complete remote index.
 				if f.tag != "" {
 					err = s.node.sawLocked(c, s.peer, cursor{}, nil)
@@ -118,9 +120,9 @@ func (s *Session) pull(ctx context.Context, c *collection) error {
 		s.node.tell(c)
 	}
 	if again && len(failures) == 0 && pageErr == nil && err == nil {
-		return errAgain
+		return false, errAgain
 	}
-	return errors.Join(append(failures, pageErr, err)...)
+	return complete, errors.Join(append(failures, pageErr, err)...)
 }
 
 // takeAll takes a page's records: those deleted last, for what was given

@@ -262,11 +262,8 @@ func (f *Folder) restoreProfile(ctx context.Context, o Old) error {
 	if err = f.room(a.Size); err != nil {
 		return err
 	}
-	if err = r.MkdirAll(tmpDir, 0700); err != nil {
-		return err
-	}
 	tmp := tmpDir + "/put-" + rand.Text()
-	w, err := r.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	w, err := f.createPut(r, tmp, 0600)
 	if err != nil {
 		return err
 	}

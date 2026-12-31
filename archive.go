@@ -107,6 +107,9 @@ func applyArchive(ctx context.Context, f *folder.Folder, root *os.Root, a *archi
 			return err
 		}
 	}
+	if action.op == "parts" {
+		_ = root.Remove(".yggsync/tmp")
+	}
 	return nil
 }
 

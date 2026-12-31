@@ -129,6 +129,7 @@ func (f *Folder) probe(r *os.Root) {
 		return
 	}
 	w.Close()
+	defer removeEmptyTmp(r)
 	defer r.Remove(name)
 	_, err = r.Lstat(tmpDir + "/PUT-PROBE")
 	f.anyCase = err == nil

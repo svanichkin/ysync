@@ -91,11 +91,15 @@ func (f *Folder) copyTo(ctx context.Context, from, key string, at time.Time, sta
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return it, err
 	}
+	f.mu.Lock()
 	if err := r.MkdirAll(tmpDir, 0o700); err != nil {
+		f.mu.Unlock()
 		return it, err
 	}
 	tmp := tmpDir + "/put-" + rand.Text()
-	if cloned(r, src, tmp) != nil {
+	cloneErr := cloned(r, src, tmp)
+	f.mu.Unlock()
+	if cloneErr != nil {
 		_ = r.Remove(tmp)
 		if err := f.room(fi.Size()); err != nil {
 			return it, err

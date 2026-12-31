@@ -146,6 +146,7 @@ type Folder struct {
 	attrsAt   map[string]cachedAttrs
 	toldOf    map[string]bool // problems of the last Scan
 	expireAt  time.Time
+	downloads downloads // protected by mu
 	// answers are a Resolver's, by key, that are in place and the core is being told of
 	// (told). The stamp is of the answer itself, with no yggsync.Unsettled.
 	answers map[string]answered
@@ -848,14 +849,27 @@ func (f *Folder) clean() {
 	defer r.Close()
 	for _, e := range list(r, tmpDir) {
 		p := tmpDir + "/" + e.Name()
-		if strings.HasPrefix(e.Name(), "swap-") { // finish
+		if strings.HasPrefix(e.Name(), "swap-") || f.downloads.active[p] { // finish
 			continue
 		}
 		fi, err := r.Lstat(p)
-		if err == nil && (first && strings.HasPrefix(e.Name(), "put-") || time.Since(fi.ModTime()) > partLife) {
-			_ = r.RemoveAll(p)
+		if err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		if strings.HasPrefix(e.Name(), "put-") {
+			if first || time.Since(fi.ModTime()) > partLife {
+				_ = r.Remove(p)
+			}
+			continue
+		}
+		if !partName(e.Name()) {
+			continue
+		}
+		if _, known := f.downloads.idle[p]; !known {
+			f.downloads.remember(p, fi)
 		}
 	}
+	removeEmptyTmp(r)
 	f.expireArchive()
 }
 
