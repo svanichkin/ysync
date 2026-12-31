@@ -5,7 +5,9 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestAutomaticNetwork(t *testing.T) {
@@ -52,5 +54,61 @@ func TestAutomaticNetwork(t *testing.T) {
 	cached, err := ygg.LoadOrInitAppConfig(path)
 	if err != nil || !slices.Equal(app.Peers, cached.Peers) {
 		t.Fatal("lost saved peers", err)
+	}
+}
+
+type directProbe struct{ events chan string }
+
+func (p directProbe) AllowDirect(a string) func() {
+	p.events <- "allow " + a
+	return func() { p.events <- "undo " + a }
+}
+func (p directProbe) StartDirect(a string) func() {
+	p.events <- "start " + a
+	return func() { p.events <- "stop " + a }
+}
+
+func TestDirectPairLifecycle(t *testing.T) {
+	p := directProbe{make(chan string, 32)}
+	var up atomic.Bool
+	up.Store(true)
+	stop := startDirectLinks(p, "b", []string{"a", "c", "d"}, func() []string {
+		if up.Load() {
+			return []string{"a", "c", "unpaired"}
+		}
+		return nil
+	})
+	defer func() {
+		if stop != nil {
+			stop()
+		}
+	}()
+	expect := func(want string) {
+		t.Helper()
+		select {
+		case got := <-p.events:
+			if got != want {
+				t.Fatalf("got %q want %q", got, want)
+			}
+		case <-time.After(4 * time.Second):
+			t.Fatal("missing", want)
+		}
+	}
+	expect("allow a")
+	expect("allow c")
+	expect("allow d")
+	expect("start c")
+	up.Store(false)
+	expect("stop c")
+	up.Store(true)
+	expect("start c")
+	stop()
+	stop = nil
+	expect("stop c")
+	expect("undo a")
+	expect("undo c")
+	expect("undo d")
+	if len(p.events) != 0 {
+		t.Fatal("unexpected direct link")
 	}
 }

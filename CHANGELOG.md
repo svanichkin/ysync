@@ -6,6 +6,7 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 
 ### Added
 
+- Enable LAN multicast discovery and direct peer connections for paired devices in automatic network mode.
 - Monitor online devices, last seen times, peers and folder conflicts in Ysync Finder and three macOS widget sizes.
 - Browse file changes per folder without pausing sync. Inspect the timestamp, path, author and sending device for each event.
 - Distinguish additions, edits, deletions, incoming updates and conflict resolutions by icon and color. The folder journal combines file changes and diagnostics. The journal and daemon logs distinguish warnings, errors and informational messages.

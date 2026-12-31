@@ -46,6 +46,8 @@ winget install --manifest .\ysync-winget-x64.yaml
 3. Open the device, select **Synchronization → +**, name the group and add a folder. On the other computer, open the same group and select the incoming folder marked **↓**.
 4. Choose a parent directory. For example, receiving `Photos` under `Vault` creates `Vault/Photos`. Sync roots cannot overlap. A new destination must be absent or empty.
 
+Automatic networking uses IPv6 multicast for LAN discovery and attempts direct connections between paired devices. LAN discovery advertises the node locally and never grants access to files. Direct connections use STUN and can reveal local and public IP addresses to the paired device. If a direct connection is unavailable, synchronization continues over Yggdrasil. Explicit peer or listener configurations keep their manual routing.
+
 To run without the menu after setup, use `ysync -d`. Use `ysync daemon status` or `ysync daemon stop` to manage it. Under a supervisor use `ysync --daemon`. Logs go beside the executable or in the profile if the installation directory is read-only.
 
 ## Folder activity
