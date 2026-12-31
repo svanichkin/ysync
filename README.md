@@ -87,6 +87,8 @@ You can register a trusted external resolver before starting the daemon. For exa
 
 For Finder badges on macOS, open the separately built `bin/Ysync Finder.app`, allow the extension in System Settings and enable Finder badges in the daemon menu. macOS may reject an ad hoc signature.
 
+A green check means at least one paired device has acknowledged the file version or advertised that exact version in its index. While a batch is in progress, the daemon checks pending files against connected devices in incremental pages. An orange clock means confirmation is still pending. A red triangle marks a conflict. Folder badges reflect the highest priority status below them, with conflicts first.
+
 ## macOS widget
 
 Open **Ysync Finder.app** to see all paired devices and folders or manage Finder extensions. The window refreshes every five seconds. Closing it leaves the daemon and widget running. In **Edit Widgets**, search for **ysync** and choose a small, medium or large widget. macOS manages widget refreshes. Check the snapshot time in the top right corner.

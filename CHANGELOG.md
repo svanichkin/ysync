@@ -4,6 +4,10 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 
 ## Unreleased
 
+### Fixed
+
+- Finder badges can turn green for individual files during a large transfer, before the entire batch is acknowledged.
+
 ### Added
 
 - Enable LAN multicast discovery and direct peer connections for paired devices in automatic network mode.

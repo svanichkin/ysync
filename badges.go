@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -68,8 +69,20 @@ func finderSetting(home, action string) (bool, error) {
 	}
 	return false, usage("finder")
 }
-func snapshot(ctx context.Context, c config, n *y.Node, fs map[string]*folder.Folder) (badgeSnapshot, error) {
+
+type inventoryKey struct{ folder, peer string }
+type inventories map[inventoryKey]*y.Inventory
+
+func (views inventories) snapshot(ctx context.Context, c config, n *y.Node, fs map[string]*folder.Folder) (badgeSnapshot, error) {
 	s := badgeSnapshot{Updated: time.Now().Unix(), Files: map[string]string{}}
+	online := n.OnlineDevices()
+	for key := range views {
+		if !slices.Contains(online, key.peer) {
+			delete(views, key)
+		}
+	}
+	query, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
 	for name, f := range fs {
 		root := c.Shares[name].Path
 		s.Roots = append(s.Roots, root)
@@ -80,6 +93,7 @@ func snapshot(ctx context.Context, c config, n *y.Node, fs map[string]*folder.Fo
 		if e != nil {
 			return s, e
 		}
+		missing := make(map[string]bool)
 		for _, it := range n.Items(name) {
 			if ctx.Err() != nil {
 				return s, ctx.Err()
@@ -90,8 +104,32 @@ func snapshot(ctx context.Context, c config, n *y.Node, fs map[string]*folder.Fo
 			state := "local"
 			if len(n.Copies(name, it.Key)) > 0 {
 				state = "copy"
+			} else {
+				missing[it.Key] = true
 			}
 			s.Files[norm.NFC.String(filepath.Join(root, it.Key))] = state
+		}
+		// A batch receipt can lag behind files already installed on the peer.
+		for _, peer := range online {
+			k := inventoryKey{name, peer}
+			if len(missing) == 0 {
+				if v := views[k]; v != nil {
+					v.ClearMatches()
+				}
+				continue
+			}
+			if views[k] == nil {
+				views[k] = new(y.Inventory)
+			}
+			view := views[k]
+			if !view.Refresh(query, n, name, peer, missing) {
+				continue
+			}
+			for key := range missing {
+				if view.Matches(key) {
+					s.Files[norm.NFC.String(filepath.Join(root, key))] = "copy"
+				}
+			}
 		}
 		for _, x := range pending {
 			s.Files[norm.NFC.String(filepath.Join(root, x.Path))] = "conflict"
@@ -128,13 +166,14 @@ func startBadges(parent context.Context, home string, c config, n *y.Node, fs ma
 	go func() {
 		defer close(stopped)
 		defer os.Remove(path)
+		views := inventories{}
 		tick := time.NewTicker(10 * time.Second)
 		defer tick.Stop()
 		for {
 			if on, e := finderSetting(home, "status"); e != nil {
 				log.Print(e)
 			} else if on {
-				s, err := snapshot(ctx, c, n, fs)
+				s, err := views.snapshot(ctx, c, n, fs)
 				if err == nil {
 					err = publishSnapshot(path, s)
 				}
@@ -142,6 +181,7 @@ func startBadges(parent context.Context, home string, c config, n *y.Node, fs ma
 					log.Printf("Finder: %v", err)
 				}
 			} else {
+				clear(views)
 				os.Remove(path)
 			}
 			select {
