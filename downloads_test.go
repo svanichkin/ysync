@@ -18,6 +18,17 @@ import (
 )
 
 func TestDownloadCleanupThreeDevices(t *testing.T) {
+	testDownloadCleanup(t, 3)
+}
+
+func TestDownloadCleanupManyDevices(t *testing.T) {
+	for _, count := range []int{5, 10} {
+		t.Run(fmt.Sprintf("%d_members", count), func(t *testing.T) { testDownloadCleanup(t, count) })
+	}
+}
+
+func testDownloadCleanup(t *testing.T, count int) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
 	check := func(e error) {
@@ -53,12 +64,12 @@ func TestDownloadCleanupThreeDevices(t *testing.T) {
 			t.Fatalf("%s should be absent: %v", p, err)
 		}
 	}
-	open := func(dir string) (*y.Node, *folder.Folder) {
+	open := func(dir string, shared map[string][]string) (*y.Node, *folder.Folder) {
 		h := t.TempDir()
 		check(initHome(h))
 		k, err := readKey(h)
 		check(err)
-		n, err := y.Open(y.Config{Dir: filepath.Join(h, "state"), Address: address(k), Key: k})
+		n, err := y.Open(y.Config{Dir: filepath.Join(h, "state"), Address: address(k), Key: k, Shared: shared})
 		check(err)
 		t.Cleanup(func() { n.Close() })
 		f, err := folder.Share(n, "docs", dir, folder.Options{})
@@ -66,11 +77,33 @@ func TestDownloadCleanupThreeDevices(t *testing.T) {
 		t.Cleanup(func() { f.Close() })
 		return n, f
 	}
-	a, fa := open(root)
+
 	bRoot := t.TempDir()
-	b, fb := open(bRoot)
-	c, _ := open(t.TempDir())
-	for _, n := range []*y.Node{b, c} {
+	b, fb := open(bRoot, nil)
+	c, _ := open(t.TempDir(), nil)
+	peers := []*y.Node{b, c}
+	var shared map[string][]string
+	if count > 3 {
+		for len(peers) < count-1 {
+			n, _ := open(t.TempDir(), nil)
+			peers = append(peers, n)
+		}
+		var addresses []string
+		for _, n := range peers {
+			addresses = append(addresses, n.Address())
+		}
+		shared = map[string][]string{"docs": addresses, "docs#attrs": addresses}
+	}
+	a, fa := open(root, shared)
+	if shared != nil {
+		// Paired devices without access to docs must never hold up cleanup.
+		for range 2 {
+			other, _ := open(t.TempDir(), nil)
+			check(a.Add(other.Address()))
+			check(other.Add(a.Address()))
+		}
+	}
+	for _, n := range peers {
 		check(a.Add(n.Address()))
 		check(n.Add(a.Address()))
 	}
@@ -114,6 +147,13 @@ func TestDownloadCleanupThreeDevices(t *testing.T) {
 	check(fa.Scan(ctx))
 	check(ac.Pull(ctx))
 	check(ab.Pull(ctx))
+	// Repeated passes from a single device cannot stand in for missing peers.
+	for i := len(peers) - 1; i >= 2; i-- {
+		preserved(stale)
+		check(ab.Pull(ctx))
+		preserved(stale)
+		check(connect(peers[i]).Pull(ctx))
+	}
 	absent(stale)
 	absent(tmp)
 	got, err = os.ReadFile(filepath.Join(root, "new.bin"))
