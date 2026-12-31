@@ -4,6 +4,10 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 
 ## Unreleased
 
+## [0.0.3] - 2026-12-31
+
+The macOS widget and Finder badges require the separately built Ysync Finder.app. The release archives contain the command-line utility.
+
 ### Fixed
 
 - Finder badges can turn green for individual files during a large transfer, before the entire batch is acknowledged.
@@ -34,4 +38,5 @@ First public release. The earlier [v0.0.1 tag](https://github.com/svanichkin/ysy
 - Group and device name edits now wait briefly for background metadata writes. A concurrent save could previously report that the daemon was already running.
 - Separate WinGet manifests for x64, ARM64 and x86 replace the invalid combined manifest. Release builds validate each manifest against Microsoft's schema and check its ZIP digest.
 
+[0.0.3]: https://github.com/svanichkin/ysync/releases/tag/v0.0.3
 [0.0.2]: https://github.com/svanichkin/ysync/releases/tag/v0.0.2
