@@ -99,7 +99,7 @@ func snapshot(ctx context.Context, c config, n *y.Node, fs map[string]*folder.Fo
 	}
 	return s, nil
 }
-func publishBadges(path string, s badgeSnapshot) error {
+func publishSnapshot(path string, s any) error {
 	dir := filepath.Dir(path)
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return e
@@ -136,7 +136,7 @@ func startBadges(parent context.Context, home string, c config, n *y.Node, fs ma
 			} else if on {
 				s, err := snapshot(ctx, c, n, fs)
 				if err == nil {
-					err = publishBadges(path, s)
+					err = publishSnapshot(path, s)
 				}
 				if err != nil && ctx.Err() == nil {
 					log.Printf("Finder: %v", err)

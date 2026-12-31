@@ -106,3 +106,9 @@ ysync is available under either of two licences.
 - [Commercial licence](COMMERCIAL.md) for closed-source products. Contact [s.vanichkin@me.com](mailto:s.vanichkin@me.com).
 
 Third-party components retain their respective licences.
+
+### macOS status menu and widget
+
+Open **Ysync Finder.app** to start the menu bar monitor. Keep it beside the ysync executable to open the terminal interface from the menu. Quitting the monitor leaves the daemon running. In **Edit Widgets**, search for **ysync** and choose a small, medium or large widget. The menu and widget use the standard macOS profile even when Finder badges are off.
+
+The menu refreshes every five seconds. Online means the paired device has an open session. The peer count measures Yggdrasil connections separately. A dash means the conflict count is unavailable. The widget shows the snapshot time and macOS controls refreshes. Device names, addresses, last observed times and folder names are cached locally under `~/Library/Caches/io.svanichkin.ysync.monitor`. The widget reads only this summary. The menu and widget support Russian and English.

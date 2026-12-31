@@ -352,6 +352,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 		if ready != nil {
 			stopReport := reportPeers(home, peerCount, n.OnlineDevices)
 			defer stopReport()
+			defer startMonitor(home, c, n, fs, peerCount)()
 			if e := ready(); e != nil {
 				return e
 			}
