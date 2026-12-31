@@ -5,13 +5,38 @@ struct Entry: TimelineEntry {
     let date: Date
     let status: Monitor?
 }
+struct CompactDevices: View {
+    let devices: [Monitor.Device]
+
+    var body: some View {
+        let limit = devices.count > 4 ? 3 : 4
+        VStack(alignment: .leading, spacing: 3) {
+            if devices.isEmpty { Text(loc("No devices", "Нет устройств")).foregroundStyle(.secondary) }
+            ForEach(Array(devices.prefix(limit)), id: \.Address) { device in
+                HStack(spacing: 5) {
+                    Image(systemName: device.Online ? "circle.fill" : "circle")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(device.Online ? Color.green : .secondary)
+                    Text(device.Name).privacySensitive().truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    Text(device.Online ? loc("Online", "В сети") : loc("Offline", "Не в сети"))
+                        .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize()
+                }
+            }
+            if devices.count > limit {
+                Text(loc("+", "Ещё ") + String(devices.count - limit)).foregroundStyle(.secondary)
+            }
+        }.font(.system(size: 12, weight: .medium))
+    }
+}
+
 struct Dashboard: View {
     let entry: Entry
     var expanded = false
     @Environment(\.widgetFamily) var widgetSize
     private var family: WidgetFamily { expanded ? .systemLarge : widgetSize }
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: family == .systemSmall ? 4 : 6) {
             HStack {
                 Label("ysync", systemImage: "arrow.triangle.2.circlepath").font(.headline)
                 Spacer()
@@ -19,9 +44,8 @@ struct Dashboard: View {
             }
             if let s = entry.status {
                 if family == .systemSmall {
-                    Spacer()
-                    Text(s.count).font(.system(size: 32, weight: .semibold, design: .rounded))
-                    Text(loc("Devices online","Устройств в сети")).font(.caption)
+                    Divider()
+                    CompactDevices(devices: s.Devices)
                 } else {
                     Divider()
                     let limit = expanded ? s.Devices.count : (family == .systemLarge ? 6 : 3)
@@ -49,7 +73,9 @@ struct Dashboard: View {
                 }
                 Spacer(minLength: 0)
                 HStack {
-                    if family != .systemSmall { Label(s.count,systemImage:"desktopcomputer"); Spacer() }
+                    if family == .systemSmall { Text(s.count).fontWeight(.semibold) }
+                    else { Label(s.count,systemImage:"desktopcomputer") }
+                    Spacer(minLength: 3)
                     Label(String(s.Peers),systemImage:"network")
                     Spacer()
                     Label(s.conflicts,systemImage:"exclamationmark.triangle")
