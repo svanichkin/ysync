@@ -460,7 +460,7 @@ func (f *Folder) placeLocked(r *os.Root, tmp string, it yggsync.Item, old string
 	}
 
 	if closed {
-		if err := f.closing(r, it.Key); err != nil {
+		if err := f.closing(it.Key); err != nil {
 			return yggsync.Item{}, err
 		}
 	}
@@ -514,48 +514,15 @@ func (f *Folder) placeLocked(r *os.Root, tmp string, it yggsync.Item, old string
 	return got, nil
 }
 
-// replace has tmp be at p, and the file there with the old ones. At any time
-// one or the other is at p.
+// Archive first, then atomically install the staged file on this volume.
 func (f *Folder) replace(r *os.Root, tmp, p, key string) error {
-	unlock(r, p)
-	if f.opts.KeepOld < 0 {
-		return r.Rename(tmp, p)
-	}
-	old, err := f.oldPlace(r, key, "replaced")
-	if err != nil {
-		return err
-	}
-	if link(r, p, old) == nil {
-		return r.Rename(tmp, p)
-	}
-	// A disk with no links: it is noted what goes where, should we end, or the disk
-	// be gone, between the two (finish). The note goes when both are on the disk
-	// (flush).
-	f.swapMu.Lock()
-	defer f.swapMu.Unlock()
-	swap := tmpDir + "/swap-" + rand.Text()
-	w, err := r.OpenFile(swap, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	_, err = w.WriteString(p + "\x00" + old)
-	if err := errors.Join(err, syncSoft(w), w.Close()); err != nil {
-		_ = r.Remove(swap)
-		return err
-	}
-	if err = rename(r, p, old); err == nil {
-		if err = rename(r, tmp, p); err == nil {
-			f.swaps[swap] = true
-			return nil
+	if f.opts.KeepOld >= 0 {
+		if err := f.protect(r, p, key, time.Now(), false); err != nil {
+			return err
 		}
-		_ = rename(r, old, p)
 	}
-	if _, gone := r.Lstat(p); gone != nil {
-		f.whole.Store(false)
-		return err
-	}
-	_ = r.Remove(swap)
-	return err
+	unlock(r, p)
+	return r.Rename(tmp, p)
 }
 
 // Tests have these fail.
@@ -611,7 +578,7 @@ func (f *Folder) putDir(r *os.Root, it yggsync.Item, old string) (yggsync.Item, 
 	}
 	f.settled(it.Key)
 	if fi, err := r.Lstat(f.at(it.Key)); err == nil && it.Private && !f.noExec && fi.Mode()&0o077 != 0 {
-		if err := f.closing(r, it.Key); err != nil {
+		if err := f.closing(it.Key); err != nil {
 			return yggsync.Item{}, err
 		}
 		if err := r.Chmod(f.at(it.Key), fi.Mode()&^0o077); err != nil {
@@ -652,7 +619,7 @@ func (f *Folder) mkdirs(r *os.Root, key string) error {
 	}
 	p := f.at(key)
 	if f.strict && !strings.HasPrefix(key, service) {
-		if err := f.closing(r, key); err != nil {
+		if err := f.closing(key); err != nil {
 			return err
 		}
 	}
@@ -715,19 +682,14 @@ func (c content) Remove(key, old string) error {
 // retire takes the file away, to the old ones. f.mu is held.
 func (f *Folder) retire(r *os.Root, key string) error {
 	p := f.at(key)
+	if f.opts.KeepOld >= 0 {
+		if err := f.protect(r, p, key, time.Now(), true); err != nil {
+			return err
+		}
+	}
 	unlock(r, p)
-	if f.opts.KeepOld < 0 {
-		if err := r.Remove(p); err != nil {
-			return err
-		}
-	} else {
-		old, err := f.oldPlace(r, key, "deleted")
-		if err != nil {
-			return err
-		}
-		if err := r.Rename(p, old); err != nil {
-			return err
-		}
+	if err := r.Remove(p); err != nil {
+		return err
 	}
 	f.touch(p)
 	delete(f.exact, key)

@@ -10,9 +10,8 @@
 // (mode 0600), is so on the other devices too, from the start; opened on one of
 // them, it stays closed on the others.
 //
-// It keeps things of its own in the folder's ".yggsync": the versions replaced
-// and deleted (Old), files that come, what this system cannot keep. Nothing in
-// it is encrypted.
+// The shared volume holds the folder identity, staged files and unresolved
+// conflicts. Local metadata and archived versions live in the node profile.
 package folder
 
 import (
@@ -42,11 +41,11 @@ import (
 const (
 	service     = ".yggsync"
 	idFile      = service + "/id"
-	stateFile   = service + "/state"
-	closingFile = service + "/closing" // see closing
+	stateFile   = "state"
+	closingFile = "closing" // see closing
 	tmpDir      = service + "/tmp"
-	oldDir      = service + "/old"
-	conflicts   = service + "/conflicts"
+
+	conflicts = service + "/conflicts"
 
 	waitEvery = 5 * time.Second // for a disk not connected
 	partLife  = 7 * 24 * time.Hour
@@ -258,9 +257,7 @@ func Share(n *yggsync.Node, name, dir string, opts Options) (shared *Folder, err
 	switch {
 	case !anew:
 		f.id = string(was)
-		if there == f.id {
-			whole, err = f.load(func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(dir, filepath.FromSlash(name))) })
-		} else {
+		if there != f.id {
 			whole = true // of its state open sees, when it is back
 		}
 	case idErr != nil && !errors.Is(idErr, fs.ErrNotExist):
@@ -296,6 +293,13 @@ func Share(n *yggsync.Node, name, dir string, opts Options) (shared *Folder, err
 			f.lock.Close()
 		}
 	}()
+	// Loading can repair a torn permission journal. Hold the folder lock first.
+	if !anew && there == f.id {
+		whole, err = f.load()
+		if err != nil {
+			return nil, err
+		}
+	}
 	err = n.Share(name, content{f}, yggsync.Options{Copy: f.copy, Merge: mergeText, Merges: f.merges, Anew: anew})
 	if err != nil {
 		return nil, err
@@ -391,7 +395,13 @@ func readID(dir string) (string, error) {
 }
 
 // load reads the state; whole: it was there.
-func (f *Folder) load(read func(name string) ([]byte, error)) (whole bool, _ error) {
+func (f *Folder) load() (whole bool, _ error) {
+	m, err := f.metadata()
+	if err != nil {
+		return false, err
+	}
+	defer m.Close()
+	read := m.ReadFile
 	b, err := read(stateFile)
 	c, err2 := read(closingFile)
 	if err2 != nil && !errors.Is(err2, fs.ErrNotExist) {
@@ -400,19 +410,34 @@ func (f *Folder) load(read func(name string) ([]byte, error)) (whole bool, _ err
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return false, err
 	}
-	whole = err == nil && json.Unmarshal(b, &f.state) == nil
+	whole = err == nil
+	if whole {
+		box, e := f.metadataCipher(stateFile)
+		if e != nil {
+			return false, e
+		}
+		data, e := box.Open(nil, nil, b, nil)
+		if e != nil {
+			return false, fmt.Errorf("folder state: %w", e)
+		}
+		if e = json.Unmarshal(data, &f.state); e != nil {
+			return false, e
+		}
+	}
 	if !whole {
 		f.state = state{}
 	}
 	f.state.init()
-	f.killed(c)
+	if err := f.killed(c); err != nil {
+		return false, err
+	}
 	f.loaded.Store(true)
 	return whole, nil
 }
 
 // loadLate is load of a folder that was away as it was shared: before anything is
 // done with it.
-func (f *Folder) loadLate(r *os.Root) error {
+func (f *Folder) loadLate() error {
 	if f.loaded.Load() {
 		return nil
 	}
@@ -422,7 +447,7 @@ func (f *Folder) loadLate(r *os.Root) error {
 		return nil
 	}
 	lost := f.stateLost.Swap(true) // nobody is to see it as whole before it is known
-	whole, err := f.load(r.ReadFile)
+	whole, err := f.load()
 	f.stateLost.Store(err == nil && !whole || err != nil && lost)
 	return err
 }
@@ -510,7 +535,7 @@ func (f *Folder) open() (*os.Root, error) {
 		f.unplugged()
 	}
 	if err == nil {
-		err = f.loadLate(r)
+		err = f.loadLate()
 	}
 	if err == nil {
 		err = f.finish(r)
@@ -755,22 +780,38 @@ func (f *Folder) flushLocked(r *os.Root) error {
 		if err != nil {
 			return err
 		}
-		tmp := stateFile + ".new"
-		w, err := r.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+		m, err := f.metadata()
 		if err != nil {
 			return err
 		}
+		defer m.Close()
+		box, err := f.metadataCipher(stateFile)
+		if err != nil {
+			return err
+		}
+		b = box.Seal(nil, nil, b, nil)
+		tmp := stateFile + "." + rand.Text()
+		w, err := m.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			return err
+		}
+		defer m.Remove(tmp)
 		_, err = w.Write(b)
 		if err := errors.Join(err, syncSoft(w), w.Close()); err != nil {
 			return err
 		}
-		if err := r.Rename(tmp, stateFile); err != nil {
+		if err := m.Rename(tmp, stateFile); err != nil {
 			return err
 		}
-		if err := r.Remove(closingFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := syncNames(m, "."); err != nil {
 			return err
 		}
-		f.touched[service] = true
+		if err := m.Remove(closingFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := syncNames(m, "."); err != nil {
+			return err
+		}
 	}
 	for d := range f.touched {
 		if err := syncNames(r, d); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -815,11 +856,7 @@ func (f *Folder) clean() {
 			_ = r.RemoveAll(p)
 		}
 	}
-	for _, e := range list(r, oldDir) {
-		if at, _, ok := parseOld(e.Name()); ok && (f.opts.KeepOld < 0 || time.Since(at) > f.opts.KeepOld) {
-			removeAll(r, oldDir+"/"+e.Name())
-		}
-	}
+	f.expireArchive()
 }
 
 // list is what could be read of the folder: for what is only cleared away.

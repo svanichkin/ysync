@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
+
 	"time"
 
 	y "github.com/svanichkin/yggsync"
@@ -39,14 +39,8 @@ func readArchive(f *folder.Folder, root *os.Root, id, dir string) (*archive, err
 		return nil, err
 	}
 	for _, v := range versions {
-		rel, err := filepath.Rel(dir, v.File)
-		if err != nil {
-			return nil, err
-		}
-		if !strings.HasPrefix(filepath.ToSlash(rel), ".yggsync/old/") || !filepath.IsLocal(filepath.FromSlash(v.Path)) || strings.HasPrefix(strings.ToLower(v.Path), ".yggsync/") {
-			continue
-		}
-		st, err := root.Lstat(rel)
+		rel := filepath.Base(v.File)
+		st, err := os.Lstat(v.File)
 		if err != nil {
 			return nil, err
 		}
@@ -103,6 +97,12 @@ func applyArchive(ctx context.Context, f *folder.Folder, root *os.Root, a *archi
 		return f.Restore(ctx, byName[action.files[0].rel].old)
 	}
 	for _, v := range action.files {
+		if action.op == "delete" {
+			if err := f.DiscardOld(byName[v.rel].old, v.info); err != nil {
+				return err
+			}
+			continue
+		}
 		if err := root.Remove(v.rel); err != nil {
 			return err
 		}
@@ -152,7 +152,7 @@ func manageArchive(ctx context.Context, home, id, dir string, action archiveActi
 		return nil, err
 	}
 	defer r.Close()
-	for _, sub := range []string{".yggsync", ".yggsync/old", ".yggsync/tmp"} {
+	for _, sub := range []string{".yggsync", ".yggsync/tmp"} {
 		st, e := r.Lstat(sub)
 		if errors.Is(e, fs.ErrNotExist) {
 			continue

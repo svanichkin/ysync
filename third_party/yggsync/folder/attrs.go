@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -654,18 +655,28 @@ func (f *Folder) closed(key string) {
 // closing notes on the disk that a file or folder is to be there closed, before it
 // is, until the state is written (flush): killed in between, this device would tell
 // the others to close theirs. f.mu is held.
-func (f *Folder) closing(r *os.Root, key string) error {
+func (f *Folder) closing(key string) error {
 	if !f.ours(attrPrivate) || hidden(key) {
 		return nil
+	}
+	r, err := f.metadata()
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	box, err := f.metadataCipher(closingFile)
+	if err != nil {
+		return err
 	}
 	w, err := r.OpenFile(closingFile, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
 	b, _ := json.Marshal(closingLine{f.state.Nth, key})
+	b = base64.RawStdEncoding.AppendEncode(nil, box.Seal(nil, nil, b, nil))
 	_, err = w.Write(append(b, '\n'))
 	f.dirty, f.noted = true, true
-	return errors.Join(err, w.Close())
+	return errors.Join(err, syncSoft(w), w.Close(), syncNames(r, "."))
 }
 
 // closingLine: Nth is of the state it is written after: one written since has it.
@@ -675,16 +686,46 @@ type closingLine struct {
 }
 
 // killed takes what closing noted, and flush had not.
-func (f *Folder) killed(b []byte) {
+func (f *Folder) killed(b []byte) error {
+	if len(b) == 0 {
+		return nil
+	}
+	box, err := f.metadataCipher(closingFile)
+	if err != nil {
+		return err
+	}
 	for line := range bytes.Lines(b) {
+		if line[len(line)-1] != '\n' {
+			// A crash interrupted the append before file creation. Remove the
+			// fragment before any new record can be appended to it.
+			r, err := f.metadata()
+			if err != nil {
+				return err
+			}
+			defer r.Close()
+			h, err := r.OpenFile(closingFile, os.O_WRONLY, 0)
+			if err != nil {
+				return err
+			}
+			return errors.Join(h.Truncate(int64(len(b)-len(line))), h.Sync(), h.Close())
+		}
+		sealed, err := base64.RawStdEncoding.AppendDecode(nil, line[:len(line)-1])
+		if err != nil {
+			return err
+		}
+		line, err = box.Open(nil, nil, sealed, nil)
+		if err != nil {
+			return fmt.Errorf("closing record: %w", err)
+		}
 		var l closingLine
-		if json.Unmarshal(line, &l) != nil || l.Nth != f.state.Nth { // cut short: the file was not made yet
+		if json.Unmarshal(line, &l) != nil || l.Nth != f.state.Nth {
 			continue
 		}
 		if f.noted = true; f.state.Held[l.Key][attrPrivate].Value == nil {
 			f.hold(l.Key, attrPrivate, held{Not: true, Has: true})
 		}
 	}
+	return nil
 }
 
 // early gives a file that has just come the attributes that came before it.

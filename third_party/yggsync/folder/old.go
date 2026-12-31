@@ -4,12 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"fmt"
+
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
-	"strings"
+
 	"time"
 
 	"github.com/svanichkin/yggsync"
@@ -26,64 +25,8 @@ type Old struct {
 	Deleted bool      // not replaced
 }
 
-func parseOld(name string) (at time.Time, deleted, ok bool) {
-	name, _, _ = strings.Cut(name, "~")
-	if len(name) < len(oldTime)+1 {
-		return at, false, false
-	}
-	at, err := time.ParseInLocation(oldTime, name[:len(oldTime)], time.UTC)
-	return at, name[len(oldTime)+1:] == "deleted", err == nil
-}
-
-// oldPlace is a new place for a file that is put aside. f.mu is held.
-func (f *Folder) oldPlace(r *os.Root, key, why string) (string, error) {
-	dir := oldDir + "/" + time.Now().UTC().Format(oldTime) + " " + why
-	for i := 1; ; i++ {
-		p := dir + "/" + key
-		if i > 1 {
-			p = fmt.Sprint(dir, "~", i, "/", key)
-		}
-		if err := r.MkdirAll(path.Dir(p), 0o700); err != nil {
-			if i < 100 { // a file is where a folder is to be
-				continue
-			}
-			return "", err
-		}
-		if _, err := r.Lstat(p); errors.Is(err, fs.ErrNotExist) {
-			f.touch(p)
-			return p, nil
-		} else if err != nil {
-			return "", err
-		}
-	}
-}
-
-// Old are the versions kept, the oldest first.
-func (f *Folder) Old() ([]Old, error) {
-	r, err := f.open()
-	if err != nil {
-		return nil, err
-	}
-	defer r.Close()
-	var out []Old
-	err = fs.WalkDir(r.FS(), oldDir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || junk(d.Name()) || f.doubles && strings.HasPrefix(d.Name(), double) {
-			return err
-		}
-		dir, key, _ := strings.Cut(strings.TrimPrefix(p, oldDir+"/"), "/")
-		if at, deleted, ok := parseOld(dir); ok && key != "" {
-			if k, ok := strings.CutPrefix(key, conflicts+"/"); ok {
-				_, key, _ = strings.Cut(k, "/")
-			}
-			out = append(out, Old{key, filepath.Join(f.dir, filepath.FromSlash(p)), at, deleted})
-		}
-		return nil
-	})
-	if errors.Is(err, fs.ErrNotExist) {
-		err = nil
-	}
-	return out, err
-}
+// Old lists encrypted versions in the profile, oldest first.
+func (f *Folder) Old() ([]Old, error) { return f.profileVersions() }
 
 // Restore puts an old version back in its place, on every device. The one
 // there is put aside in its turn. After an error, ctx's end too, nothing is changed but
@@ -96,11 +39,7 @@ func (f *Folder) Restore(ctx context.Context, o Old) error {
 		return err
 	}
 	defer done()
-	p, err := filepath.Rel(f.dir, o.File)
-	if err != nil {
-		return err
-	}
-	return f.orClosed(f.bring(ctx, filepath.ToSlash(p), o.Path, time.Now(), nil))
+	return f.orClosed(f.restoreProfile(ctx, o))
 }
 
 var cloned = clone // tests have it fail

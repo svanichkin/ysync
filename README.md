@@ -62,11 +62,15 @@ The journal includes recent diagnostics for this folder alongside file changes. 
 
 Open a connected folder's **History → Archive**. Choose a timestamp and path, then **Restore**. Restoring creates a change that syncs to the other devices. The minus sign permanently discards one local archived copy. **Clear copies** discards the listed copies for this folder. It preserves the change journal. Opening saved versions briefly pauses the sync session.
 
-- `.yggsync/old` keeps versions replaced or deleted by incoming changes for 30 days.
+- The local profile keeps replaced and deleted versions under `state/archive/v1` for 30 days. Each encrypted object includes its original path, supported attributes and contents.
+- `state/metadata/v1` holds encrypted folder state and the permission recovery journal. The volume keeps a local `.yggsync/id` marker so disconnecting a drive cannot be mistaken for deleting all files.
+- Unresolved versions in `.yggsync/conflicts` sync with the devices sharing that folder. The marker, staging files, archive and local metadata stay on this device.
 - `.yggsync/tmp` holds partial transfers for up to seven days. **Reset downloads** discards resumable parts. Needed data will download again.
 - Pending conflicts appear under **Conflicts**. Configure resolution by file type under **Settings → Conflicts**.
 
-Keep the profile and executable outside synced folders. The profile contains private keys in `identity` and `ygg.json`. Local history is unencrypted. Keep independent backups.
+Keep the profile and executable outside synced folders. The profile contains private keys in `identity` and `ygg.json`. Archive and metadata keys are derived from the existing node identity with HKDF-SHA256. No additional key file is created. Keep the identity and profile together when backing up. Losing the identity makes these records unreadable. Anyone with the identity and the encrypted files can decrypt them. The journal, sync indexes, staged files and unresolved conflicts can still contain plaintext.
+
+Existing `.yggsync/old`, `.yggsync/state` and `.yggsync/closing` files remain untouched and unencrypted. This version does not import them or display legacy copies in the archive viewer.
 
 ## Command line
 
