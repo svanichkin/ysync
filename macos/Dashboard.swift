@@ -19,7 +19,7 @@ struct CompactDevices: View {
                         .foregroundStyle(device.Online ? Color.green : .secondary)
                     Text(device.Name).privacySensitive().truncationMode(.middle)
                     Spacer(minLength: 0)
-                    Text(device.Online ? loc("Online", "В сети") : loc("Offline", "Не в сети"))
+                    Text(device.Online ? device.detail : loc("Offline", "Не в сети"))
                         .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize()
                 }
             }

@@ -93,7 +93,7 @@ A green check means at least one paired device has acknowledged the file version
 
 Open **Ysync Finder.app** to see all paired devices and folders or manage Finder extensions. The window refreshes every five seconds. Closing it leaves the daemon and widget running. In **Edit Widgets**, search for **ysync** and choose a small, medium or large widget. macOS manages widget refreshes. Check the snapshot time in the top right corner.
 
-Online means the paired device has an open session. The peer count measures Yggdrasil connections separately. A dash means the conflict count is unavailable. The standard macOS profile caches device names, addresses, last observed times and folder names under `~/Library/Caches/io.svanichkin.ysync.monitor` even with Finder badges off. The widget reads only this summary and supports Russian and English.
+A green dot indicates an open session. **YGG** means no direct peer link is visible. **LAN** indicates a local peer link and **P2P** another direct link. These labels describe observed links at snapshot time. If both direct links are up, LAN takes precedence. The peer count measures Yggdrasil connections separately. A dash means the conflict count is unavailable. The standard macOS profile caches device names, addresses, last observed times and folder names under `~/Library/Caches/io.svanichkin.ysync.monitor` even with Finder badges off. The widget reads only this summary and supports Russian and English.
 
 ## Build
 

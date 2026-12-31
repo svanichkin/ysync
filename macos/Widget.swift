@@ -4,7 +4,7 @@ import SwiftUI
 struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry {
         Entry(date: Date(), status: Monitor(Updated: Int64(Date().timeIntervalSince1970), Peers: 4,
-            Devices: [.init(Address: "demo", Name: "Laptop", Online: true, Seen: 0)], Folders: [.init(Name: "Documents", Waiting: false, Conflicts: 0)]))
+            Devices: [.init(Address: "demo", Name: "Laptop", Online: true, Seen: 0, Link: "LAN")], Folders: [.init(Name: "Documents", Waiting: false, Conflicts: 0)]))
     }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
         completion(context.isPreview ? placeholder(in: context) : Entry(date: Date(), status: Monitor.read()))

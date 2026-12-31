@@ -10,6 +10,7 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 
 ### Added
 
+- Show YGG, P2P or LAN next to connected devices in the macOS widget and status window.
 - Enable LAN multicast discovery and direct peer connections for paired devices in automatic network mode.
 - Monitor online devices, last seen times, peers and folder conflicts in Ysync Finder and three macOS widget sizes.
 - Browse file changes per folder without pausing sync. Inspect the timestamp, path, author and sending device for each event.

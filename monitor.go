@@ -2,19 +2,24 @@ package main
 
 import (
 	"encoding/json"
-	y "github.com/svanichkin/yggsync"
-	"github.com/svanichkin/yggsync/folder"
 	"log"
+	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"time"
+
+	y "github.com/svanichkin/yggsync"
+	"github.com/svanichkin/yggsync/folder"
+	"github.com/yggdrasil-network/yggdrasil-go/src/core"
 )
 
 type monitorDevice struct {
 	Address, Name string
 	Online        bool
+	Link          string `json:"Link,omitempty"`
 	Seen          int64
 }
 type monitorFolder struct {
@@ -46,13 +51,13 @@ func deviceStatus(now int64, names map[string]string, devices, online []string, 
 		if name == "" {
 			name = a
 		}
-		rows = append(rows, monitorDevice{a, name, connected, seen[a]})
+		rows = append(rows, monitorDevice{Address: a, Name: name, Online: connected, Seen: seen[a]})
 	}
 	return rows
 }
 
 // The app and widget track the standard profile, independently of Finder badges.
-func startMonitor(home string, c config, n *y.Node, fs map[string]*folder.Folder, peers func() int) func() {
+func startMonitor(home string, c config, n *y.Node, fs map[string]*folder.Folder, peers func() []core.PeerInfo) func() {
 	noop := func() {}
 	if runtime.GOOS != "darwin" {
 		return noop
@@ -78,12 +83,14 @@ func startMonitor(home string, c config, n *y.Node, fs map[string]*folder.Folder
 		failed := false
 		for {
 			state.Updated = time.Now().Unix()
-			state.Peers = peers()
+			links := peers()
+			state.Peers = activePeers(links)
 			// Labels change independently of the running sync configuration.
 			if current, err := load(home); err == nil {
 				c.Names = current.Names
 			}
 			state.Devices = deviceStatus(state.Updated, c.Names, n.Devices(), n.OnlineDevices(), state.Devices)
+			setDeviceLinks(state.Devices, links, c.automaticNetwork())
 			state.Folders = make([]monitorFolder, 0, len(fs))
 			for id, f := range fs {
 				row := monitorFolder{Name: clean(filepath.Base(c.Shares[id].Path)), Waiting: f.Waiting(), Conflicts: -1}
@@ -112,4 +119,43 @@ func startMonitor(home string, c config, n *y.Node, fs map[string]*folder.Folder
 		}
 	}()
 	return func() { close(stop); <-done }
+}
+
+// Only a live one-hop peer matching the device qualifies as a direct link.
+// ygg v0.7.3 bridges QUIC through TCP loopback and LAN through TLS
+// loopback (incoming) or a local SOCKS TLS proxy (outgoing).
+func setDeviceLinks(devices []monitorDevice, peers []core.PeerInfo, automatic bool) {
+	links := make(map[string]string)
+	for _, p := range peers {
+		if !p.Up {
+			continue
+		}
+		addr := y.AddressOf(p.Key)
+		if addr == "" || links[addr] == "LAN" {
+			continue
+		}
+		links[addr] = "P2P"
+		u, err := url.Parse(p.URI)
+		if err != nil {
+			continue
+		}
+		ip, err := netip.ParseAddr(u.Hostname())
+		if err != nil {
+			continue
+		}
+		ip = ip.Unmap()
+		if ip.IsLinkLocalUnicast() || ip.IsPrivate() || (ip.IsLoopback() && (!automatic || u.Scheme == "tls" || u.Scheme == "sockstls")) {
+			links[addr] = "LAN"
+		}
+	}
+	for i := range devices {
+		d := &devices[i]
+		d.Link = ""
+		if d.Online {
+			d.Link = links[d.Address]
+			if d.Link == "" {
+				d.Link = "YGG"
+			}
+		}
+	}
 }

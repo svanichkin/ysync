@@ -10,8 +10,9 @@ struct Monitor: Codable, Equatable {
         let Address, Name: String
         let Online: Bool
         var Seen: Int64
+        var Link: String?
         var detail: String {
-            if Online { return loc("Online","В сети") }
+            if Online { return Link ?? loc("Online","В сети") }
             if Seen <= 0 { return loc("Offline","Нет связи") }
             return loc("Last seen ","Был в сети ") + Date(timeIntervalSince1970: Double(Seen)).formatted(date: .abbreviated, time: .shortened)
         }

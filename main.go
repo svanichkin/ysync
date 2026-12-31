@@ -213,7 +213,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 	}
 	cfg := y.Config{Exclude: c.filters(), Shared: c.shared(), Key: key, Address: addr, Dir: filepath.Join(home, "state"), OnError: func(name, k string, e error) { log.Printf("%s %q: %v", name, k, e) }}
 	var peerCount func() int
-	var automatic *ygg.Node
+	var network *ygg.Node
 	if cmd == "start" || cmd == "sync" {
 		if len(a) != 0 {
 			return usage(cmd)
@@ -237,17 +237,15 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 		defer func() { err = errors.Join(err, net.Close()) }()
 		peerCount = func() int { return activePeers(net.Core.GetPeers()) }
 		cfg.Network = net
-		if c.automaticNetwork() {
-			automatic = net
-		}
+		network = net
 	}
 	n, err := y.Open(cfg)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, n.Close()) }()
-	if automatic != nil {
-		defer startDirectLinks(automatic, addr, n.Devices(), n.OnlineDevices)()
+	if network != nil && c.automaticNetwork() {
+		defer startDirectLinks(network, addr, n.Devices(), n.OnlineDevices)()
 	}
 	if cmd == "unshare" {
 		if len(a) < 1 || len(a) > 2 || !validName.MatchString(a[0]) {
@@ -360,7 +358,7 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 		if ready != nil {
 			stopReport := reportPeers(home, peerCount, n.OnlineDevices)
 			defer stopReport()
-			defer startMonitor(home, c, n, fs, peerCount)()
+			defer startMonitor(home, c, n, fs, network.Core.GetPeers)()
 			if e := ready(); e != nil {
 				return e
 			}
