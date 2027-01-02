@@ -4,6 +4,12 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 
 ## Unreleased
 
+## [0.0.5] - 2027-01-02
+
+The release archives contain the command-line utility. The macOS widget requires a separate build of Ysync Finder.app.
+
+### Changed
+
 - Use the published yggsync v0.1.0 module for file history, peer sessions and folder synchronization. Remove the bundled copy.
 - Supervise the daemon with launchd, systemd user services, optional Windows services or a per-profile watcher. Report pending restarts as waiting. Manual stop cancels pending retries.
 - Include amd64 builds for FreeBSD, NetBSD, OpenBSD, DragonFly BSD and Plan 9. BSD archives include the matching rc.d script. Plan 9 supports login startup via the user's rc profile.
@@ -55,6 +61,7 @@ First public release. The earlier [v0.0.1 tag](https://github.com/svanichkin/ysy
 - Group and device name edits now wait briefly for background metadata writes. A concurrent save could previously report that the daemon was already running.
 - Separate WinGet manifests for x64, ARM64 and x86 replace the invalid combined manifest. Release builds validate each manifest against Microsoft's schema and check its ZIP digest.
 
+[0.0.5]: https://github.com/svanichkin/ysync/releases/tag/v0.0.5
 [0.0.4]: https://github.com/svanichkin/ysync/releases/tag/v0.0.4
 [0.0.3]: https://github.com/svanichkin/ysync/releases/tag/v0.0.3
 [0.0.2]: https://github.com/svanichkin/ysync/releases/tag/v0.0.2
