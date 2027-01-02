@@ -1,0 +1,16 @@
+#!/bin/ksh
+daemon="/usr/local/bin/ysync"
+daemon_user="ysync"
+daemon_flags="-home /var/db/ysync"
+. /etc/rc.d/rc.subr
+rc_reload=NO
+rc_check() {
+    rc_exec "${daemon} ${daemon_flags} daemon status" | grep -Eq '^(running|waiting)$'
+}
+rc_start() {
+    rc_exec "${daemon} ${daemon_flags} daemon start"
+}
+rc_stop() {
+    rc_exec "${daemon} ${daemon_flags} daemon stop"
+}
+rc_cmd "$1"

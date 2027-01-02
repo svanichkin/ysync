@@ -47,6 +47,8 @@ github.com/svanichkin/ironwood v0.0.0-20261211200108-1a907d44bc41 h1:wRi5UQEBOe+
 github.com/svanichkin/ironwood v0.0.0-20261211200108-1a907d44bc41/go.mod h1:+4Nkaq0kqo0xK/XGawV7wVyj2D2LZeLJOzozZp7yhdM=
 github.com/svanichkin/ygg v0.7.3 h1:8GPbiA982l/nhOSEhOdBD4d5scpoJsUguAUYBNN70wU=
 github.com/svanichkin/ygg v0.7.3/go.mod h1:PBwSeYvn4eObm5ZzYLP7kc5dEUt2B9G/DQ++4CbhQq8=
+github.com/svanichkin/yggsync v0.1.0 h1:10AqtOZHp3+ab3m3RbyqjWWnAuQjTYoSC0UBEAmkyOo=
+github.com/svanichkin/yggsync v0.1.0/go.mod h1:UVMd+JPHTQGP9wbV0/kdjpol1FRlqjRLgAPXFB41erg=
 github.com/twmb/murmur3 v1.1.8 h1:8Yt9taO/WN3l08xErzjeschgZU2QSrwm1kclYq+0aRg=
 github.com/twmb/murmur3 v1.1.8/go.mod h1:Qq/R7NUyOfr65zD+6Q5IHKsJLwP7exErjN6lyyq3OSQ=
 github.com/wlynxg/anet v0.0.5 h1:J3VJGi1gvo0JwZ/P1/Yc/8p63SoW98B5dHkYDmpgvvU=

@@ -24,12 +24,15 @@ import (
 	"github.com/svanichkin/yggsync/folder"
 )
 
+var serviceCommand func(string, string) error
+
 const help = `ysync [-home DIR] [-lang CODE] COMMAND
 
   (no arguments)                  interactive settings in a terminal
   -d                              start a detached daemon
   --daemon                        run under a supervisor and log beside ysync
   daemon start|stop|restart|status
+  service install|remove          Windows Service (administrator)
   finder enable|disable|status    Finder badges on macOS
   autostart enable|disable|status  manage login startup for the current user
   init                            generate a device identity and config
@@ -74,6 +77,7 @@ func main() {
 	}
 	flag.StringVar(&home, "home", home, "state directory")
 	detached := flag.Bool("d", false, "start a detached daemon")
+	watcher := flag.Bool("watch", false, "supervise a local daemon")
 	background := flag.Bool("daemon", false, "run synchronization service")
 	flag.Usage = func() { fmt.Println(help) }
 	language := flag.String("lang", "", "menu language")
@@ -87,6 +91,11 @@ func main() {
 		log.Fatal(err)
 	}
 	switch {
+	case *watcher:
+		if *detached || *background || flag.NArg() != 0 {
+			log.Fatal("--watch takes no commands")
+		}
+		err = watch(ctx, home)
 	case *detached:
 		if *background || flag.NArg() != 0 {
 			log.Fatal("-d takes no commands")
@@ -119,6 +128,9 @@ func command(ctx context.Context, home string, args []string, out io.Writer, sna
 	cmd, a := args[0], args[1:]
 	if home == "" {
 		return errors.New("empty state directory")
+	}
+	if cmd == "service" && serviceCommand != nil && len(a) == 1 {
+		return serviceCommand(home, a[0])
 	}
 	if cmd == "init" && len(a) == 0 {
 		return initHome(home)

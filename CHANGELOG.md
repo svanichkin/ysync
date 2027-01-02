@@ -4,6 +4,10 @@ Release dates follow GitHub Releases in UTC. The newest version comes first.
 
 ## Unreleased
 
+- Use the published yggsync v0.1.0 module for file history, peer sessions and folder synchronization. Remove the bundled copy.
+- Supervise the daemon with launchd, systemd user services, optional Windows services or a per-profile watcher. Report pending restarts as waiting. Manual stop cancels pending retries.
+- Include amd64 builds for FreeBSD, NetBSD, OpenBSD, DragonFly BSD and Plan 9. BSD archives include the matching rc.d script. Plan 9 supports login startup via the user's rc profile.
+
 ## [0.0.4] - 2026-12-31
 
 **Upgrade note.** Keep your node identity and profile together. New archives and folder metadata require the original identity for decryption. Existing plaintext versions stay on disk and do not appear in the new archive viewer.

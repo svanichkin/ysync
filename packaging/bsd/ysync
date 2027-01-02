@@ -1,0 +1,25 @@
+#!/bin/sh
+# PROVIDE: ysync
+# REQUIRE: NETWORKING LOGIN
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+name=ysync
+rcvar=ysync_enable
+load_rc_config "$name"
+: "${ysync_enable:=NO}"
+: "${ysync_account:=ysync}"
+: "${ysync_binary:=/usr/local/bin/ysync}"
+: "${ysync_profile:=/var/db/ysync}"
+
+ysync_action() {
+    case "$ysync_account" in ''|-*|*[!a-zA-Z0-9_-]*) return 1 ;; esac
+    case "$ysync_binary$ysync_profile" in *[!a-zA-Z0-9_./-]*) return 1 ;; esac
+    [ "$(id -u "$ysync_account")" -gt 0 ] || return 1
+    su -m "$ysync_account" -c "exec '$ysync_binary' -home '$ysync_profile' daemon $1"
+}
+start_cmd="ysync_action start"
+stop_cmd="ysync_action stop"
+status_cmd="ysync_action status"
+restart_cmd="ysync_action restart"
+run_rc_command "$1"

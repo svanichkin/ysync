@@ -9,8 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -18,17 +19,6 @@ var errBusy = errors.New("ysync daemon already running")
 
 func daemonLock(home string) (*os.File, error) {
 	return profileLock(home, "daemon.lock")
-}
-func profileLock(home, name string) (*os.File, error) {
-	f, e := os.OpenFile(filepath.Join(home, name), os.O_RDWR|os.O_CREATE, 0600)
-	if e != nil {
-		return nil, e
-	}
-	if e = tryLock(f); e != nil {
-		f.Close()
-		return nil, e
-	}
-	return f, nil
 }
 func running(home string) (bool, error) {
 	if _, e := os.Stat(filepath.Join(home, "daemon.lock")); os.IsNotExist(e) {
@@ -57,7 +47,7 @@ func logPath(home, ext string) string {
 func openLog(home, ext string) (*os.File, error) {
 	path := logPath(home, ext)
 	f, err := openLogFile(path)
-	if errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EROFS) {
+	if errors.Is(err, os.ErrPermission) || readonly(err) {
 		return openLogFile(filepath.Join(home, "ysync."+ext))
 	}
 	return f, err
@@ -89,22 +79,31 @@ func daemon(ctx context.Context, home string) error {
 	}
 	return err
 }
-func runDaemon(ctx context.Context, home string, info *log.Logger) error {
+func runDaemon(ctx context.Context, home string, info *log.Logger) (result error) {
 	lock, e := daemonLock(home)
 	if e != nil {
 		return e
 	}
 	defer lock.Close()
+	// Only the lock owner may interpret or replace a previous run marker.
+	marker := filepath.Join(home, "daemon.pid")
+	if b, err := os.ReadFile(marker); err == nil {
+		if pid, e := strconv.Atoi(string(b)); e == nil {
+			info.Printf("previous daemon pid=%d ended without shutdown %s", pid, previousExit(home))
+		}
+	} else if _, err := os.Stat(filepath.Join(home, "daemon.ready")); err == nil {
+		info.Print("previous daemon left stale readiness")
+	}
+	if err := os.WriteFile(marker, []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
+		return err
+	}
+	info.Printf("starting pid=%d", os.Getpid())
 	os.Remove(filepath.Join(home, "daemon.peers"))
 	ready := filepath.Join(home, "daemon.ready")
 	stop := filepath.Join(home, "daemon.stop")
-	if err := os.Remove(ready); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	defer os.Remove(ready)
+
 	token := rand.Text()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	ctx, cancel := context.WithCancelCause(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -117,13 +116,30 @@ func runDaemon(ctx context.Context, home string, info *log.Logger) error {
 			case <-tick.C:
 				if b, e := os.ReadFile(stop); e == nil && strings.TrimPrefix(string(b), "waiting:") == token {
 					os.Remove(stop)
-					cancel()
+					cancel(errors.New("stop requested"))
 					return
 				}
 			}
 		}
 	}()
-	defer func() { cancel(); <-done; info.Print("stopped") }()
+	defer func() {
+		reason := context.Cause(ctx)
+		cancel(nil)
+		<-done
+		if p := recover(); p != nil {
+			info.Printf("panic pid=%d", os.Getpid())
+			panic(p)
+		}
+		if result != nil {
+			reason = result
+		}
+		info.Printf("stopped pid=%d reason=%v", os.Getpid(), reason)
+		os.Remove(marker)
+	}()
+	if err := os.Remove(ready); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	defer os.Remove(ready)
 	if _, err := readKey(home); err != nil {
 		return err
 	}
@@ -145,19 +161,41 @@ func control(home, action string) (string, error) {
 	if _, e := readKey(home); e != nil {
 		return "", e
 	}
+	if action == "start" || action == "restart" || action == "stop" {
+		if state, handled, err := managedControl(home, action); handled || err != nil {
+			return state, err
+		}
+	}
+	return directControl(home, action)
+}
+
+func directControl(home, action string) (string, error) {
+	if action == "status" {
+		return daemonState(home)
+	}
+	if runtime.GOOS != "darwin" {
+		on, err := watching(home)
+		if err != nil {
+			return "", err
+		}
+		if on {
+			switch action {
+			case "stop", "restart":
+				if err = stopWatch(home); err != nil {
+					return "", err
+				}
+			case "start":
+				if active, e := running(home); e != nil || !active {
+					return "waiting", e
+				}
+			}
+		}
+	}
 	active, e := running(home)
 	if e != nil {
 		return "", e
 	}
 	switch action {
-	case "status":
-		if active {
-			if waitingForSetup(home) {
-				return "waiting", nil
-			}
-			return "running", nil
-		}
-		return "stopped", nil
 	case "stop", "restart":
 		if active {
 			token, e := os.ReadFile(filepath.Join(home, "daemon.ready"))
@@ -197,13 +235,30 @@ func control(home, action string) (string, error) {
 		return "", e
 	}
 	previous, _ := os.ReadFile(filepath.Join(home, "daemon.ready"))
-	cmd := exec.Command(exe, "-home", home, "--daemon")
+	// FreeBSD daemon(8) owns the supervisor PID file. Keep retry policy
+	// in --watch so a deliberate stop is never restarted by daemon -r.
+	if runtime.GOOS == "freebsd" {
+		cmd := exec.Command("/usr/sbin/daemon", "-f", "-P", filepath.Join(home, "supervisor.pid"), exe, "-home", home, "--watch")
+		if err := cmd.Run(); err != nil {
+			return "", err
+		}
+		return awaitDaemon(home, previous, nil)
+	}
+	mode := "--watch"
+	if runtime.GOOS == "darwin" {
+		mode = "--daemon"
+	}
+	cmd := exec.Command(exe, "-home", home, mode)
 	detach(cmd)
 	if e = cmd.Start(); e != nil {
 		return "", e
 	}
 	exit := make(chan error, 1)
 	go func() { exit <- cmd.Wait() }()
+	return awaitDaemon(home, previous, exit)
+}
+
+func awaitDaemon(home string, previous []byte, exit <-chan error) (string, error) {
 	deadline := time.After(30 * time.Second)
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
@@ -224,4 +279,13 @@ func control(home, action string) (string, error) {
 			}
 		}
 	}
+}
+
+func supervisedOrRunning(home string) (bool, error) {
+	if runtime.GOOS != "darwin" {
+		if on, e := watching(home); e != nil || on {
+			return on, e
+		}
+	}
+	return running(home)
 }

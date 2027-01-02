@@ -56,7 +56,7 @@ func (m *classic) init() {
 	if err != nil {
 		root.add(tr("ConfigError"), nil, func() { m.message(err.Error()) })
 	}
-	on, _ := running(m.home)
+	on, snapshot, _ := daemonSnapshot(m.home)
 	perFolder := new(column)
 	for _, name := range slices.Sorted(maps.Keys(cfg.Shares)) {
 		m.folderRules(perFolder, name, cfg.Shares[name], cfg.Rules)
@@ -64,7 +64,7 @@ func (m *classic) init() {
 	devices := new(column)
 	self := address(key)
 	m.sub(devices, tr("MyAddress"), m.selfCard(self, cfg.Names[self]))
-	snapshot := readDiagnostics(m.home, on)
+
 	m.groups = cfg.Groups
 	m.devicesMenu(devices, cfg, snapshot)
 	root.add(tr("Devices"), devices, nil)

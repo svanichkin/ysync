@@ -16,10 +16,15 @@ export NOTICES="$work/THIRD-PARTY.txt"
       done
     done
   printf '\nGo runtime\n'
-  cat "$(go env GOROOT)/LICENSE"
+  goroot=$(go env GOROOT)
+  license="$goroot/LICENSE"
+  # Homebrew installs the license next to libexec.
+  if [[ ! -f $license && $goroot == */libexec ]]; then license="$goroot/../LICENSE"; fi
+  cat "$license"
 } > "$NOTICES"
 cp README.md CHANGELOG.md LICENSE COMMERCIAL.md "$work/"
-for target in darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 linux-armv7 linux-386 linux-riscv64 windows-amd64 windows-arm64 windows-386; do
+for target in darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 linux-armv7 linux-386 linux-riscv64 windows-amd64 windows-arm64 windows-386 \
+  freebsd-amd64 netbsd-amd64 openbsd-amd64 dragonfly-amd64 plan9-amd64; do
   export GOOS=${target%-*} GOARCH=${target#*-} GOARM=7 CGO_ENABLED=0
   if [[ $GOARCH == armv7 ]]; then GOARCH=arm; fi
   exe=ysync
@@ -27,6 +32,15 @@ for target in darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 linux-armv7 linu
   export BINARY="$work/$exe"
   go build -mod=readonly -trimpath -ldflags="-s -w" -o "$BINARY" .
   files=("$exe" README.md CHANGELOG.md LICENSE COMMERCIAL.md THIRD-PARTY.txt)
+  case "$GOOS" in
+    freebsd|netbsd|dragonfly|openbsd)
+      script=packaging/bsd/ysync
+      if [[ $GOOS == openbsd ]]; then script=packaging/bsd/ysync.openbsd; fi
+      mkdir -p "$work/rc.d"
+      install -m 755 "$script" "$work/rc.d/ysync"
+      files+=(rc.d/ysync)
+      ;;
+  esac
   if [[ $GOOS == windows ]]; then
     zip -qj "dist/ysync-$target.zip" "${files[@]/#/$work/}"
   else

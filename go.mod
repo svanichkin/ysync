@@ -8,7 +8,7 @@ require (
 	github.com/jeandeaual/go-locale v0.0.0-20250612000132-0ef82f21eade
 	github.com/rivo/uniseg v0.4.7
 	github.com/svanichkin/ygg v0.7.3
-	github.com/svanichkin/yggsync v0.0.0
+	github.com/svanichkin/yggsync v0.1.0
 	github.com/yggdrasil-network/yggdrasil-go v0.5.15
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
@@ -37,8 +37,6 @@ require (
 	golang.org/x/time v0.16.0 // indirect
 	gvisor.dev/gvisor v0.0.0-20261211183550-f1f2ead70338 // indirect
 )
-
-replace github.com/svanichkin/yggsync => ./third_party/yggsync
 
 replace github.com/Arceliar/ironwood => github.com/svanichkin/ironwood v0.0.0-20261211200108-1a907d44bc41
 

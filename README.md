@@ -15,6 +15,8 @@ Download an archive and `SHA256SUMS` from the [releases page](https://github.com
 | macOS | Apple Silicon, Intel | tar.gz |
 | Linux | amd64, arm64, armv7, 386, riscv64 | tar.gz, deb, rpm |
 | Windows | x64, ARM64, x86 | zip, local WinGet manifest |
+| FreeBSD, NetBSD, OpenBSD, DragonFly BSD | amd64 | tar.gz with rc.d/ysync |
+| Plan 9 | amd64 | tar.gz |
 
 ### Homebrew on macOS
 
@@ -49,6 +51,23 @@ winget install --manifest .\ysync-winget-x64.yaml
 Automatic networking uses IPv6 multicast for LAN discovery and attempts direct connections between paired devices. LAN discovery advertises the node locally and never grants access to files. Direct connections use STUN and can reveal local and public IP addresses to the paired device. If a direct connection is unavailable, synchronization continues over Yggdrasil. Explicit peer or listener configurations keep their manual routing.
 
 To run without the menu after setup, use `ysync -d`. Use `ysync daemon status` or `ysync daemon stop` to manage it. Under a supervisor use `ysync --daemon`. Logs go beside the executable or in the profile if the installation directory is read-only.
+
+On macOS run `ysync autostart enable` once from the installed executable in the account that owns the profile. This registers a per-user LaunchAgent immediately. If a different login entry already exists, disable it with the executable that created it before installing the new version. A running detached daemon restarts under launchd. After a crash launchd retries with a 10-second throttle. `ysync daemon stop` stops it for this login, including pending retries. `ysync daemon start` loads the agent again. `ysync autostart disable` removes the login entry and transfers a running service back to detached mode.
+
+Check `ysync daemon status` for the current process and `ysync autostart status` for the login setting. The startup and shutdown records in `ysync.out` include the process ID. After an abrupt exit the next launch records the previous PID and the last signal or exit code when launchd supplies one. The PID file is diagnostic only.
+
+### Service management
+
+Use the same absolute `-home DIR` with every command for one profile. Different accounts may each run a daemon. Only one worker can hold a profile lock. Use `daemon start`, `daemon restart`, `daemon stop` and `daemon status` or the Daemon menu. Keep the executable in its permanent location.
+
+The CLI and menu use the same state. `running` means a worker has published readiness. `waiting` covers startup, waiting for setup and supervised recovery. `stopped` means the worker and its supervisor are idle. During recovery the menu clears stale peer counts. Manual stop suppresses queued recovery for this profile while leaving the next login or boot setting unchanged. Use `daemon start` to resume.
+
+* **Linux** uses a systemd user unit when the user manager socket and systemctl are present. Run `ysync autostart enable` to register and start it. The unit uses `Restart=on-failure` with a ten second delay. Manual stop leaves the next login enabled. Disable removes the entry and moves a running daemon back to detached mode. Without a user manager, autostart creates an XDG desktop entry for the next graphical login.
+* **Windows** uses the current user's Run entry by default. To run before login, disable login startup and stop the daemon first. Install the binary in an administrator-controlled directory. Give LocalService read and execute access to the binary and access to the profile and synced folders. From an elevated shell run `ysync -home DIR service install`, then `ysync -home DIR daemon start`. SCM restarts failures after ten seconds. For an installed service, autostart switches between automatic and manual startup. Stop it before `ysync -home DIR service remove`. Service commands require the appropriate SCM permissions.
+* **FreeBSD, NetBSD, DragonFly and OpenBSD** support XDG desktop startup. For headless boot install `rc.d/ysync` from the archive (or the matching script from `packaging/bsd`) as an executable named `ysync` in the local rc.d directory. Create the unprivileged ysync account and initialize its profile in `/var/db/ysync` first. The scripts expect `/usr/local/bin/ysync`. Set `ysync_enable=YES` in rc.conf or use `rcctl enable ysync` on OpenBSD. FreeBSD uses daemon(8) to supervise the watcher and hold supervisor.pid. On the other BSD targets rc.d starts the watcher directly. Choose one startup method. FreeBSD and NetBSD synchronize native user attributes where available. Other unsupported attributes stay in local metadata.
+* **Plan 9** requires a file server supporting exclusive opens. The autostart command manages one rc file per profile under `$home/lib/ysync`. Enabling it appends one guarded loader to `$home/lib/profile`. Disabling removes only the selected rc file. The loader is inert without entries. Status checks both files. The state directory and user cache must enforce DMEXCL. Optionally set `YGGSYNC_SPACE_HELPER` to the absolute path of a file-server-specific program that accepts a directory and prints free and total bytes separated by a space. Without it Plan 9 relies on write errors.
+
+Detached mode outside macOS uses a separate `--watch` process when no native service owns startup. It restarts an abnormally terminated worker after ten seconds. Status reads `waiting` during this interval. Stop cancels retries even if the worker has already exited. If the supervisor itself dies, recovery requires another start. External supervisors should invoke `--daemon` directly.
 
 ## Folder activity
 
@@ -110,7 +129,7 @@ go build -o ysync .
 go test -race -timeout 4m ./...
 ```
 
-The terminal UI draws on [Say](https://github.com/svanichkin/say). The sync engine is a [bundled snapshot](third_party/yggsync) of [yggsync](https://github.com/svanichkin/yggsync) with local changes.
+The terminal UI draws on [Say](https://github.com/svanichkin/say). The sync engine is the external [yggsync](https://github.com/svanichkin/yggsync) Go module. ysync keeps metadata and archived versions encrypted in the profile.
 
 ## Licensing
 

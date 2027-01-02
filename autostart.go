@@ -14,8 +14,8 @@ import (
 )
 
 // autostart applies action (status, enable or disable) to the current user's
-// login entry for home and reports whether it is enabled. Running processes are
-// untouched. File entries with unexpected contents are preserved.
+// login entry for home and reports whether it is enabled. On macOS and systemd the login agent also
+// supervises the running daemon. File entries with unexpected contents are preserved.
 func autostart(home string, action string) (bool, error) {
 	if action != "status" && action != "enable" && action != "disable" {
 		return false, fmt.Errorf("autostart: unknown action %q", action)
@@ -35,12 +35,16 @@ func autostart(home string, action string) (bool, error) {
 			return false, fmt.Errorf("autostart: unsupported characters in path %q", *p)
 		}
 	}
-	hash := sha256.Sum256([]byte(home))
-	enabled, err := autostartOS(fmt.Sprintf("ysync-%x", hash[:8]), exe, home, action)
+	enabled, err := autostartOS(agentLabel(home), exe, home, action)
 	if err != nil {
 		return false, fmt.Errorf("autostart %s: %w", action, err)
 	}
 	return enabled, nil
+}
+
+func agentLabel(home string) string {
+	hash := sha256.Sum256([]byte(home))
+	return fmt.Sprintf("ysync-%x", hash[:8])
 }
 
 // autostartFile applies action to a file-based login entry.

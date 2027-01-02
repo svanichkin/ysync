@@ -5,14 +5,15 @@ package main
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"syscall"
 	"unicode/utf16"
 
 	"golang.org/x/sys/windows/registry"
 )
 
-func autostartOS(name, exe, home, action string) (bool, error) {
-	command := syscall.EscapeArg(exe) + " -home " + syscall.EscapeArg(home) + " --daemon"
+func loginEntry(name, exe, home, action string) (bool, error) {
+	command := syscall.EscapeArg(exe) + " -home " + syscall.EscapeArg(home) + " -d"
 	// Windows documents a 260-character limit for Run commands.
 	if n := len(utf16.Encode([]rune(command))); action == "enable" && n > 260 {
 		return false, fmt.Errorf("command line is %d characters, limit is 260", n)
@@ -40,7 +41,7 @@ func autostartOS(name, exe, home, action string) (bool, error) {
 	if err != nil && !errors.Is(err, registry.ErrNotExist) {
 		return false, err
 	}
-	if err == nil && value != command {
+	if err == nil && value != command && (action == "enable" || value != strings.TrimSuffix(command, " -d")+" --daemon") {
 		return false, fmt.Errorf("different login entry exists for %s", name)
 	}
 	if action == "enable" {

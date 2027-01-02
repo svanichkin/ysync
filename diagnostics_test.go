@@ -3,6 +3,8 @@ package main
 import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/yggdrasil-network/yggdrasil-go/src/core"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -60,6 +62,9 @@ func TestPeerRefreshWhileDaemonMenuOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer lock.Close()
+	if err := os.WriteFile(filepath.Join(m.home, "daemon.ready"), []byte("test-worker"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	m.finish(menuResult{args: []string{"daemon", "start"}})
 	for _, tc := range []struct {
 		count int

@@ -371,8 +371,7 @@ func (e *entry) indicator(on bool, err error) {
 func (m *classic) refresh() { m.refreshStatus(true) }
 
 func (m *classic) refreshStatus(full bool) {
-	on, err := running(m.home)
-	diag := readDiagnostics(m.home, on)
+	on, diag, err := daemonSnapshot(m.home)
 	var names map[string]string
 	if full {
 		if cfg, err := load(m.home); err == nil {
