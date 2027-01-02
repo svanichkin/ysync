@@ -50,9 +50,11 @@ winget install --manifest .\ysync-winget-x64.yaml
 
 Automatic networking uses IPv6 multicast for LAN discovery and attempts direct connections between paired devices. LAN discovery advertises the node locally and never grants access to files. Direct connections use STUN and can reveal local and public IP addresses to the paired device. If a direct connection is unavailable, synchronization continues over Yggdrasil. Explicit peer or listener configurations keep their manual routing.
 
-To run without the menu after setup, use `ysync -d`. Use `ysync daemon status` or `ysync daemon stop` to manage it. Under a supervisor use `ysync --daemon`. Logs go beside the executable or in the profile if the installation directory is read-only.
+To run without the menu after setup, use `ysync -d`. Use `ysync daemon status` or `ysync daemon stop` to manage it. Under a supervisor use `ysync --daemon`. On macOS, both the menu and launchd use `ysync.out` and `ysync.err` in the profile. Install the executable outside Desktop, Documents and Downloads, since macOS can deny background access to these folders. On other platforms logs go beside the executable or in the profile if the installation directory is read-only.
 
-On macOS run `ysync autostart enable` once from the installed executable in the account that owns the profile. This registers a per-user LaunchAgent immediately. If a different login entry already exists, disable it with the executable that created it before installing the new version. A running detached daemon restarts under launchd. After a crash launchd retries with a 10-second throttle. `ysync daemon stop` stops it for this login, including pending retries. `ysync daemon start` loads the agent again. `ysync autostart disable` removes the login entry and transfers a running service back to detached mode.
+On macOS run `ysync autostart enable` once from the installed executable in the account that owns the profile. This registers a per-user LaunchAgent immediately. The check mark confirms registration. The daemon indicator tracks startup separately. A spinner replaces the selected action icon while the command runs. A temporary ! indicates failure. Open Logs for the command error. If a different login entry already exists, disable it with the executable that created it before installing the new version. A running detached daemon restarts under launchd. After a crash launchd retries with a 10-second throttle. `ysync daemon stop` stops it for this login, including pending retries. `ysync daemon start` loads the agent again. `ysync autostart disable` removes the login entry and transfers a running service back to detached mode.
+
+On macOS the location of the executable and access to shared folders are separate. Moving ysync to `~/.local/bin` does not grant access to Downloads, Desktop or Documents. If the automatic daemon cannot read a folder during its initial scan, a read-only frame above the menu shows the affected path until access returns. In the account running the agent, enable the relevant folder for ysync under Privacy & Security → Files and Folders. The daemon retries every five seconds.
 
 Check `ysync daemon status` for the current process and `ysync autostart status` for the login setting. The startup and shutdown records in `ysync.out` include the process ID. After an abrupt exit the next launch records the previous PID and the last signal or exit code when launchd supplies one. The PID file is diagnostic only.
 
@@ -60,7 +62,7 @@ Check `ysync daemon status` for the current process and `ysync autostart status`
 
 Use the same absolute `-home DIR` with every command for one profile. Different accounts may each run a daemon. Only one worker can hold a profile lock. Use `daemon start`, `daemon restart`, `daemon stop` and `daemon status` or the Daemon menu. Keep the executable in its permanent location.
 
-The CLI and menu use the same state. `running` means a worker has published readiness. `waiting` covers startup, waiting for setup and supervised recovery. `stopped` means the worker and its supervisor are idle. During recovery the menu clears stale peer counts. Manual stop suppresses queued recovery for this profile while leaving the next login or boot setting unchanged. Use `daemon start` to resume.
+The CLI and menu use the same state. `running` means a worker has published readiness. `waiting` covers startup, waiting for setup and supervised recovery. `stopped` means the worker and its supervisor are idle. A yellow daemon dot means waiting, green means ready. The peer count can update during the initial folder scan. A dash means no measurement is available. Zero means the node reported no active links. Manual stop suppresses queued recovery for this profile while leaving the next login or boot setting unchanged. Use `daemon start` to resume.
 
 * **Linux** uses a systemd user unit when the user manager socket and systemctl are present. Run `ysync autostart enable` to register and start it. The unit uses `Restart=on-failure` with a ten second delay. Manual stop leaves the next login enabled. Disable removes the entry and moves a running daemon back to detached mode. Without a user manager, autostart creates an XDG desktop entry for the next graphical login.
 * **Windows** uses the current user's Run entry by default. To run before login, disable login startup and stop the daemon first. Install the binary in an administrator-controlled directory. Give LocalService read and execute access to the binary and access to the profile and synced folders. From an elevated shell run `ysync -home DIR service install`, then `ysync -home DIR daemon start`. SCM restarts failures after ten seconds. For an installed service, autostart switches between automatic and manual startup. Stop it before `ysync -home DIR service remove`. Service commands require the appropriate SCM permissions.
@@ -120,6 +122,24 @@ Open **Ysync Finder.app** to see all paired devices and folders or manage Finder
 
 A green dot indicates an open session. **YGG** means no direct peer link is visible. **P2P** covers all direct links, including LAN. The time in milliseconds measures a round trip over the sync session, including any queuing. A missing value means no measurement was available. Offline devices show time since last observed online, relative to the snapshot timestamp. The peer count measures Yggdrasil connections separately. A dash means the conflict count is unavailable. The standard macOS profile caches device names, addresses, last observed times and folder names under `~/Library/Caches/io.svanichkin.ysync.monitor` even with Finder badges off. The widget reads only this summary and supports Russian and English.
 
+## Project layout
+
+The root command parses flags and starts the CLI, terminal menu, worker or supervisor.
+Each package owns its tests. Integration tests that drive the menu live in `internal/tui`.
+
+| Package | Responsibility |
+| --- | --- |
+| `internal/profile` | Identity, configuration, device grants, folder validation, conflict policies and locks |
+| `internal/engine` | Commands, network sessions, synchronization, history, archives and monitoring |
+| `internal/daemon` | Worker lifecycle, configuration reload, platform services, autostart and diagnostics |
+| `internal/tui` | Terminal rendering, navigation, input and presentation of command results |
+| `internal/lang` | Translations and locale selection |
+| `internal/hud` | Terminal frame styling |
+
+The daemon starts sessions through `engine.RunSession`. The terminal calls the same profile and
+engine operations as the CLI and asks the daemon to manage the worker. The engine can run
+independently of either interface. `TestLayerImports` checks these boundaries across platforms.
+
 ## Build
 
 Use Go 1.27.4 or later. The optional Finder extension requires Swift and the macOS SDK and is built separately with `go run ./cmd/finderbuild`.
@@ -130,6 +150,28 @@ go test -race -timeout 4m ./...
 ```
 
 The terminal UI draws on [Say](https://github.com/svanichkin/say). The sync engine is the external [yggsync](https://github.com/svanichkin/yggsync) Go module. ysync keeps metadata and archived versions encrypted in the profile.
+
+## Test coverage
+
+Run from the repository root. Go measures statements compiled for the current OS. The profile includes unit tests and local integration tests. The service tests use simulated launchctl and systemctl responses for lifecycle changes. They do not verify macOS privacy permissions for an installed agent.
+
+```sh
+mkdir -p bin
+go test -race -timeout 4m -coverprofile=bin/ysync.cover ./...
+go tool cover -func=bin/ysync.cover
+go tool cover -html=bin/ysync.cover -o bin/coverage.html
+go vet ./...
+```
+
+Run the native tests separately on macOS. These use fixture data.
+
+```sh
+mkdir -p bin
+swiftc macos/Finder.swift macos/BadgeTests.swift -o bin/badge-tests
+bin/badge-tests
+swiftc macos/Monitor.swift macos/MonitorTests.swift -o bin/monitor-tests
+bin/monitor-tests
+```
 
 ## Licensing
 

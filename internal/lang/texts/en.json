@@ -1,4 +1,5 @@
 {
+  "FolderPermission": "Allow ysync to access this folder",
   "Autostart": "Start at login",
   "Address": "Address",
   "Archives": "Archives",

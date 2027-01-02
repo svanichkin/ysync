@@ -1,4 +1,5 @@
 {
+  "FolderPermission": "Permite a ysync acceder a esta carpeta",
   "Autostart": "Inicio automático",
   "Address": "Dirección",
   "Archives": "Archivos comprimidos",
